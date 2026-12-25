@@ -47,12 +47,49 @@ fun Story3DScreen(onBack: () -> Unit) {
         <div id="controls">
           <button onclick="toggleAnimation()" id="playButton">JEDA</button>
           <button onclick="resetScene()">ULANGI</button>
-        </div>
-
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js"></script>
-        <script>
+        
         let scene, camera, renderer, bunny, bird, wings = [];
-        let running = true, clock = new THREE.Clock();
+        let running = true, clock ;
+        
+function showError(message) {
+  document.getElementById('message').innerText =
+    'GAGAL MEMUAT 3D: ' + message;
+}
+
+function loadThree() {
+  const urls = [
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'
+  ];
+
+  let index = 0;
+
+  function tryNext() {
+    if (window.THREE) {
+      clock = new THREE.Clock();
+      try {
+        init();
+      } catch (error) {
+        showError(error.message);
+      }
+      return;
+    }
+
+    if (index >= urls.length) {
+      showError('Three.js tidak dapat diunduh. Periksa internet.');
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = urls[index++];
+    script.onload = tryNext;
+    script.onerror = tryNext;
+    document.head.appendChild(script);
+  }
+
+  tryNext();
+}
+
 
         function mat(color) {
           return new THREE.MeshStandardMaterial({
@@ -231,7 +268,7 @@ fun Story3DScreen(onBack: () -> Unit) {
           document.getElementById('playButton').innerText='JEDA';
         }
 
-        window.onload=init;
+        window.onload=loadThree;
         </script>
         </body>
         </html>
