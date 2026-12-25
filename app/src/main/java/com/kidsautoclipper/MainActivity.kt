@@ -104,7 +104,7 @@ fun saveVideo(context: Context, file: File, index: Int): String {
 @Composable
 fun HomeScreen() {
     val context = LocalContext.current
-
+    val activity = context as ComponentActivity
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
     var clipCount by remember { mutableIntStateOf(10) }
     var status by remember {
@@ -262,20 +262,20 @@ fun HomeScreen() {
                             saveVideo(context, output, i + 1)
                             savedCount++
 
-                            runOnUiThread {
+                            activity.runOnUiThread {
                                 status =
                                     "Berhasil membuat $savedCount dari $clipCount klip"
                             }
                         }
 
-                        runOnUiThread {
+                        activity.runOnUiThread {
                             processing = false
                             status =
                                 "SELESAI! $savedCount klip tersimpan."
                         }
 
                     } catch (e: Exception) {
-                        runOnUiThread {
+                        activity.runOnUiThread {
                             processing = false
                             status =
                                 "Gagal: ${e.message ?: "Kesalahan proses"}"
