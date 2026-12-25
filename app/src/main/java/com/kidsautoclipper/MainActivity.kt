@@ -1,6 +1,6 @@
 
 package com.kidsautoclipper
-
+import androidx.compose.ui.platform.LocalContext
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
