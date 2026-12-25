@@ -45,12 +45,13 @@ fun Story3DScreen(onBack: () -> Unit) {
         <div id="title">BIMO & PIPI — DUNIA 3D</div>
         <div id="message">Hutan Cahaya Bulan</div>
         <div id="controls">
-          <button onclick="toggleAnimation()" id="playButton">JEDA</button>
-          <button onclick="resetScene()">ULANGI</button>
-        
-        let scene, camera, renderer, bunny, bird, wings = [];
-        let running = true, clock ;
-        
+          <button onclick="toggleAnimation()" id="playButton">JEDA</button>                                                        
+             <button onclick="resetScene()">ULANGI</button>
+             </div>
+<script>
+let scene, camera, renderer, bunny, bird, wings = [];
+let running = true, clock;
+
 function showError(message) {
   document.getElementById('message').innerText =
     'GAGAL MEMUAT 3D: ' + message;
@@ -76,7 +77,7 @@ function loadThree() {
     }
 
     if (index >= urls.length) {
-      showError('Three.js tidak dapat diunduh. Periksa internet.');
+      showError('Three.js gagal dimuat. Periksa koneksi internet.');
       return;
     }
 
@@ -88,9 +89,7 @@ function loadThree() {
   }
 
   tryNext();
-}
-
-
+}       
         function mat(color) {
           return new THREE.MeshStandardMaterial({
             color: color, roughness: 0.8
@@ -268,7 +267,7 @@ function loadThree() {
           document.getElementById('playButton').innerText='JEDA';
         }
 
-        window.onload=loadThree;
+        window.onload = loadThree;
         </script>
         </body>
         </html>
