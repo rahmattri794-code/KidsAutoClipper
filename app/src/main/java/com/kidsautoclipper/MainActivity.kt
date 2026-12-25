@@ -57,8 +57,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
-
 @Composable
 fun KidsAutoClipperScreen() {
     val context = LocalContext.current
