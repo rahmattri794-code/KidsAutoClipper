@@ -266,7 +266,8 @@ function loadThree() {
           running=true;
           document.getElementById('playButton').innerText='JEDA';
         }
-              window.addEventListener('load', function() {
+              
+window.addEventListener('load', function() {
     document.getElementById('message').innerText = 'MULAI MEMUAT 3D...';
     loadThree();
 });
@@ -276,7 +277,12 @@ setTimeout(function() {
         showError('Three.js tidak berhasil dimuat dari CDN.');
     }
 }, 10000);
-          var webView by remember { mutableStateOf<WebView?>(null) }
+</script>
+</body>
+</html>
+""".trimIndent()
+}
+ var webView by remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
