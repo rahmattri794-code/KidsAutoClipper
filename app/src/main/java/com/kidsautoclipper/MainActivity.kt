@@ -1,5 +1,6 @@
-
 package com.kidsautoclipper
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.viewinterop.AndroidView
@@ -52,6 +53,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 KidsAutoClipperScreen()
+                var show3DStudio by remember {
+    mutableStateOf(false)
+                }
             }
         }
     }
@@ -135,6 +139,28 @@ fun KidsAutoClipperScreen() {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
+               NeonCard("AI 3D STORY STUDIO") {
+               NeonButton("BUKA STUDIO ANIMASI 3D") {
+              show3DStudio = true
+    }
+}
+
+if (show3DStudio) {
+    Dialog(
+        onDismissRequest = {
+            show3DStudio = false
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Story3DScreen(
+            onBack = {
+                show3DStudio = false
+            }
+        )
+    }
+}
                 Text(
                     "KIDS AUTO",
                     color = TextWhite,
