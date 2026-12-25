@@ -38,7 +38,7 @@ dependencies {
     implementation(
         platform("androidx.compose:compose-bom:2025.02.00")
     )
-
+    implementation("io.github.sceneview:sceneview:4.82.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
