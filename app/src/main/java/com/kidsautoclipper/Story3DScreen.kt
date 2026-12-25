@@ -269,6 +269,7 @@ fun Story3DScreen(onBack: () -> Unit) {
             factory = { context ->
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
+                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                     settings.domStorageEnabled = true
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
