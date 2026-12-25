@@ -51,10 +51,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                KidsAutoClipperScreen()
-                var show3DStudio by remember {
-    mutableStateOf(false)
+    MaterialTheme {
+        KidsAutoClipperScreen()
                 }
             }
         }
