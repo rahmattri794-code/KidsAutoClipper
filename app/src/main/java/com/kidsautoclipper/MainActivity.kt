@@ -1,5 +1,11 @@
 
 package com.kidsautoclipper
+import androidx.compose.runtime.key
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.compose.ui.platform.LocalContext
 import android.content.ContentValues
 import android.content.Context
@@ -165,30 +171,61 @@ fun KidsAutoClipperScreen() {
         Spacer(Modifier.height(22.dp))
 
         // VIDEO PREVIEW
+        
+        // VIDEO PREVIEW
         NeonCard("VIDEO WORKSPACE") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(185.dp)
-                    .background(Navy, RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("▶", color = NeonBlue, fontSize = 42.sp)
+            if (videoUri == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp)
+                        .background(Navy, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        if (videoUri == null) "VIDEO PREVIEW"
-                        else "VIDEO SUDAH DIPILIH",
-                        color = TextWhite,
-                        fontWeight = FontWeight.Bold
+                        "PILIH VIDEO TERLEBIH DAHULU",
+                        color = TextWhite
                     )
-                    Text(
-                        "Format hasil: 9:16",
-                        color = Muted,
-                        fontSize = 12.sp
+                }
+            } else {
+                key(videoUri) {
+                    val player = remember {
+                        ExoPlayer.Builder(context).build()
+                    }
+
+                    DisposableEffect(player) {
+                        player.setMediaItem(
+                            MediaItem.fromUri(videoUri!!)
+                        )
+                        player.prepare()
+                        onDispose {
+                            player.release()
+                        }
+                    }
+
+                    AndroidView(
+                        factory = { viewContext ->
+                            PlayerView(viewContext).apply {
+                                this.player = player
+                                useController = true
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
                     )
                 }
             }
+
+            Text(
+                "VIDEO PREVIEW • FORMAT 9:16",
+                color = NeonBlue,
+                fontSize = 11.sp
+            )
         }
+
+        // YOUTUBE
+
 
         // YOUTUBE
         NeonCard("YOUTUBE SOURCE") {
