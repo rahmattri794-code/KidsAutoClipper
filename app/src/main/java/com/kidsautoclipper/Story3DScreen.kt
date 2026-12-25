@@ -266,15 +266,16 @@ function loadThree() {
           running=true;
           document.getElementById('playButton').innerText='JEDA';
         }
-              window.onload = function() {
-            document.getElementById('message').innerText = 'MEMUAT ANIMASI 3D...';
-            loadThree();
-        };
-        </script>
-        </body>
-        </html>
-        """.trimIndent()
-    } 
+              window.addEventListener('load', function() {
+    document.getElementById('message').innerText = 'MULAI MEMUAT 3D...';
+    loadThree();
+});
+
+setTimeout(function() {
+    if (!window.THREE) {
+        showError('Three.js tidak berhasil dimuat dari CDN.');
+    }
+}, 10000);
           var webView by remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
