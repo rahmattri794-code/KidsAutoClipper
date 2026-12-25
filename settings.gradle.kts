@@ -1,5 +1,4 @@
-# KidsAutoClipper
-Android AI Kids Video Clipper.pluginManagement {
+pluginManagement {
     repositories {
         google()
         mavenCentral()
@@ -8,9 +7,7 @@ Android AI Kids Video Clipper.pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(
-        RepositoriesMode.FAIL_ON_PROJECT_REPOS
-    )
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
