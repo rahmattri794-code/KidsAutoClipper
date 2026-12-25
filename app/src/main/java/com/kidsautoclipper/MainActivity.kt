@@ -64,6 +64,9 @@ fun KidsAutoClipperScreen() {
     val context = LocalContext.current
     val activity = context as ComponentActivity
 
+    var show3DStudio by remember {
+        mutableStateOf(false)
+    }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var musicUri by remember { mutableStateOf<Uri?>(null) }
 
