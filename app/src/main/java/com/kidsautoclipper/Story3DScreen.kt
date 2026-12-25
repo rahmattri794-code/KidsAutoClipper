@@ -266,13 +266,16 @@ function loadThree() {
           running=true;
           document.getElementById('playButton').innerText='JEDA';
         }
-       window.onload = function() {
-       document.getElementById('message').innerText = 'MEMUAT ANIMASI 3D...';
-       loadThree();
-};
-        
-
-    var webView by remember { mutableStateOf<WebView?>(null) }
+              window.onload = function() {
+            document.getElementById('message').innerText = 'MEMUAT ANIMASI 3D...';
+            loadThree();
+        };
+        </script>
+        </body>
+        </html>
+        """.trimIndent()
+    } 
+          var webView by remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
