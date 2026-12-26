@@ -472,12 +472,7 @@ fun KidsAutoClipperScreen() {
         "FFmpeg gagal pada klip ${index + 1}:\n$detail"
     )
 }
-
-                            )
-                        }
-                    }
-
-                    activity.runOnUiThread {
+                        activity.runOnUiThread {
                         processing = false
                         status =
                             "Selesai! $successCount klip tersimpan di Galeri."
