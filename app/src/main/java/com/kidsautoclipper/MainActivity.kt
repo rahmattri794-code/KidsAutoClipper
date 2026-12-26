@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,6 +38,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.concurrent.thread
 import kotlin.math.abs
+import java.util.Locale
 
 private val Navy = Color(0xFF080D1B)
 private val Panel = Color(0xFF111D33)
@@ -74,6 +76,24 @@ fun KidsAutoClipperScreen() {
     var clips by remember { mutableStateOf<List<ClipSegment>>(emptyList()) }
     var status by remember { mutableStateOf("Pilih video untuk mulai") }
     var processing by remember { mutableStateOf(false) }
+
+    // Fitur dongeng offline dan narator Android
+    var storyTopic by remember { mutableStateOf("") }
+    var storyText by remember { mutableStateOf("") }
+    var ttsReady by remember { mutableStateOf(false) }
+
+    val storyTts = remember(context) {
+        TextToSpeech(context) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+        }
+    }
+
+    DisposableEffect(storyTts) {
+        onDispose {
+            storyTts.stop()
+            storyTts.shutdown()
+        }
+    }
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -123,6 +143,82 @@ fun KidsAutoClipperScreen() {
         )
 
         Spacer(Modifier.height(22.dp))
+
+        NeonCard("DONGENG OTOMATIS OFFLINE") {
+            Text(
+                "Masukkan tema atau nama tokoh. Cerita dibuat langsung di HP tanpa API berbayar.",
+                color = Muted,
+                fontSize = 12.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = storyTopic,
+                onValueChange = { storyTopic = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Tema dongeng, contoh: Kelinci pemberani") },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = White,
+                    unfocusedTextColor = White,
+                    focusedBorderColor = Blue,
+                    unfocusedBorderColor = Muted,
+                    focusedLabelColor = Blue,
+                    unfocusedLabelColor = Muted,
+                    cursorColor = Blue
+                )
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            NeonButton("✦ BUAT DONGENG OTOMATIS") {
+                storyText = createOfflineStory(storyTopic)
+                status = "Dongeng berhasil dibuat"
+            }
+
+            if (storyText.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "HASIL DONGENG",
+                    color = Blue,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    storyText,
+                    color = White,
+                    fontSize = 13.sp
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                NeonButton(
+                    text = if (ttsReady) "▶ PUTAR SUARA NARATOR" else "MENYIAPKAN SUARA..."
+                    ,
+                    enabled = ttsReady
+                ) {
+                    storyTts.language = Locale("id", "ID")
+                    storyTts.setSpeechRate(0.88f)
+                    storyTts.setPitch(1.0f)
+                    val speakResult = storyTts.speak(
+                        storyText,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "kids_story_narration"
+                    )
+                    if (speakResult == TextToSpeech.ERROR) {
+                        status = "Narator gagal diputar. Periksa mesin Text-to-Speech HP."
+                    } else {
+                        status = "Narator sedang membacakan dongeng"
+                    }
+                }
+
+                NeonButton("■ HENTIKAN NARATOR", purple = true) {
+                    storyTts.stop()
+                    status = "Narator dihentikan"
+                }
+            }
+        }
 
         NeonCard("VIDEO WORKSPACE") {
             if (videoUri == null) {
@@ -497,6 +593,25 @@ fun KidsAutoClipperScreen() {
             fontSize = 10.sp
         )
     }
+}
+
+fun createOfflineStory(topicInput: String): String {
+    val topic = topicInput.trim().ifBlank { "Petualangan di Hutan Ajaib" }
+    val title = topic.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("id", "ID")) else it.toString() }
+
+    return """
+        $title
+
+        Pada suatu pagi yang cerah, hiduplah seorang anak yang baik hati. Ia sangat penasaran dengan dunia di sekitarnya. Hari itu, ia memutuskan untuk menjelajahi tempat baru dan mencari pengalaman yang menyenangkan.
+
+        Di tengah perjalanan, ia bertemu dengan seekor hewan kecil yang sedang kesulitan. Tanpa ragu, ia berhenti dan menawarkan bantuan. Mereka bekerja sama dengan sabar sampai masalah itu perlahan-lahan terselesaikan.
+
+        Teman barunya mengucapkan terima kasih. Mereka lalu melanjutkan perjalanan dan menemukan sebuah tempat yang indah. Di sana, mereka belajar bahwa keberanian bukan berarti tidak merasa takut, tetapi tetap melakukan hal yang benar dan saling menolong.
+
+        Sejak hari itu, mereka menjadi sahabat. Mereka selalu ingat bahwa kebaikan kecil dapat membawa kebahagiaan besar.
+
+        Pesan moral: jadilah pemberani, baik hati, dan suka menolong sesama.
+    """.trimIndent()
 }
 
 fun analyzeVideo(
