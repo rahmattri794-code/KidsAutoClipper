@@ -76,7 +76,9 @@ fun KidsAutoClipperScreen() {
     var clips by remember { mutableStateOf<List<ClipSegment>>(emptyList()) }
     var status by remember { mutableStateOf("Pilih video untuk mulai") }
     var processing by remember { mutableStateOf(false) }
-
+var status by remember {
+    mutableStateOf("Siap digunakan")
+}
     // Fitur dongeng offline dan narator Android
     var storyTopic by remember { mutableStateOf("") }
     var storyText by remember { mutableStateOf("") }
