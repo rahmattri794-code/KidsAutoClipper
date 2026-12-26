@@ -1,7 +1,7 @@
-
 package com.kidsautoclipper
 
 import android.annotation.SuppressLint
+import org.json.JSONArray
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,316 +17,118 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun Story3DScreen(onBack: () -> Unit) {
+fun Story3DScreen(
+    storyText: String,
+    onBack: () -> Unit
+) {
     BackHandler { onBack() }
 
-    val html = remember {
+    val sentences = remember(storyText) {
+        storyText.replace("\\n", " ")
+            .split(Regex("(?<=[.!?])\\s+"))
+            .map { it.trim() }
+            .filter { it.length > 8 }
+            .take(30)
+            .ifEmpty { listOf("Bimo memulai petualangan di hutan ajaib.") }
+    }
+    val sentencesJson = remember(sentences) { JSONArray(sentences).toString() }
+
+    val html = remember(sentencesJson) {
         """
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!DOCTYPE html><html><head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
         <style>
-          html,body { margin:0; width:100%; height:100%; overflow:hidden;
-            background:radial-gradient(circle at 50% 25%,#203c70 0%,#101d39 55%,#080d1b 100%); font-family:Arial, sans-serif; }
-          canvas { display:block; }
-          #controls { position:absolute; bottom:18px; left:0; right:0;
-            display:flex; justify-content:center; gap:12px; }
-          button { border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:14px 24px;
-            background:linear-gradient(135deg,#168bff,#7657ed); color:white; font-weight:800; font-size:14px;
-            box-shadow:0 8px 24px rgba(22,139,255,.28); }
-          #title { position:absolute; top:16px; left:0; right:0;
-            text-align:center; color:white; font-weight:bold;
-            text-shadow:0 2px 5px #000; font-size:18px; letter-spacing:1px; }
-          #message { position:absolute; top:46px; left:0; right:0;
-            text-align:center; color:#dceaff; font-size:12px; }
-        </style>
-        </head>
-        <body>
-        <div id="title">KIDSAUTOCLIPPER • 3D STORY WORLD</div>
-        <div id="message">Hutan Cahaya Bulan</div>
+          html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10233d;font-family:Arial,sans-serif}
+          canvas{display:block}
+          #top{position:absolute;top:12px;left:10px;right:10px;text-align:center;color:white;text-shadow:0 2px 5px #000;pointer-events:none}
+          #title{font-size:17px;font-weight:900} #counter{font-size:12px;color:#aee3ff;margin-top:5px}
+          #caption{position:absolute;left:12px;right:12px;bottom:88px;padding:12px 14px;border-radius:15px;background:rgba(5,13,29,.78);color:white;text-align:center;font-size:14px;line-height:1.4;min-height:38px}
+          #controls{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:center;gap:7px}
+          button{border:0;border-radius:12px;padding:11px 13px;background:#168bff;color:white;font-weight:bold;font-size:12px}
+          #message{position:absolute;top:52px;left:0;right:0;text-align:center;color:#ffd98a;font-size:11px}
+        </style></head><body>
+        <div id="top"><div id="title">KIDSAUTOCLIPPER • 3D STORY</div><div id="counter">MEMUAT ADEGAN...</div></div>
+        <div id="message">Setiap kalimat memiliki komposisi adegan berbeda</div>
+        <div id="caption"></div>
         <div id="controls">
-          <button onclick="toggleAnimation()" id="playButton">JEDA</button>                                                        
-             <button onclick="resetScene()">ULANGI</button>
-             </div>
-<script>
-let scene, camera, renderer, bunny, bird, wings = [];
-let running = true, clock;
-
-function showError(message) {
-  document.getElementById('message').innerText =
-    'GAGAL MEMUAT 3D: ' + message;
-}
-
-function loadThree() {
-  const urls = [
-    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js',
-    'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'
-  ];
-
-  let index = 0;
-
-  function tryNext() {
-    if (window.THREE) {
-      clock = new THREE.Clock();
-      try {
-        init();
-      } catch (error) {
-        showError(error.message);
-      }
-      return;
+          <button onclick="previousScene()">◀</button>
+          <button onclick="togglePlay()" id="playButton">JEDA</button>
+          <button onclick="nextScene()">LANJUT ▶</button>
+        </div>
+        <script>
+        const sentences = $sentencesJson;
+        let scene,camera,renderer,clock,bunny,bird,wings=[],environment;
+        let index=0,playing=true,lastChange=0,action='walk';
+        const duration=6;
+        function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.82});}
+        function ball(parent,x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
+        function box(parent,x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);parent.add(m);return m;}
+        function tree(x,z,h){let g=new THREE.Group();box(g,0,h*.25,0,.24,h*.5,.24,0x765039);ball(g,0,h*.75,0,h*.34,h*.42,h*.34,0x19794d);environment.add(g);g.position.set(x,0,z);}
+        function makeBunny(){let g=new THREE.Group();ball(g,0,.62,0,.43,.48,.34,0xffffff);ball(g,0,1.2,0,.37,.36,.33,0xffffff);let e1=ball(g,-.16,1.66,0,.11,.43,.11,0xffffff),e2=ball(g,.16,1.66,0,.11,.43,.11,0xffffff);e1.rotation.z=-.12;e2.rotation.z=.12;ball(g,-.13,1.25,.29,.04,.05,.03,0x172033);ball(g,.13,1.25,.29,.04,.05,.03,0x172033);ball(g,0,1.12,.31,.06,.04,.03,0xff9eae);ball(g,0,.69,.02,.45,.32,.36,0x258bff);ball(g,-.2,.15,.1,.17,.14,.2,0xffffff);ball(g,.2,.15,.1,.17,.14,.2,0xffffff);g.position.set(-1,0,0);scene.add(g);return g;}
+        function makeBird(){let g=new THREE.Group();ball(g,0,.48,0,.3,.32,.27,0xffd52d);ball(g,0,.55,.23,.035,.04,.03,0x111111);ball(g,.11,.55,.23,.035,.04,.03,0x111111);let w1=ball(g,-.27,.48,0,.19,.08,.17,0xffb900),w2=ball(g,.27,.48,0,.19,.08,.17,0xffb900);wings=[w1,w2];g.position.set(1,.25,0);scene.add(g);return g;}
+        function clearEnvironment(){while(environment.children.length){let o=environment.children.pop();if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();}}
+        function makeEnvironment(type,n){
+          clearEnvironment();
+          const colors={forest:[0x142c45,0x1d5a3d],river:[0x153b5b,0x246b78],home:[0x3c3153,0x63834b],cave:[0x161c31,0x45445a],sky:[0x385b8b,0x75a8c9],garden:[0x28513d,0x5a9b55],food:[0x6a4932,0x638448]};
+          let c=colors[type]||colors.forest;scene.background=new THREE.Color(c[0]);scene.fog=new THREE.Fog(c[0],10,26);
+          let ground=box(environment,0,-.18,-2,30,.25,24,c[1]);
+          if(type==='river'){
+            let water=box(environment,0,.01,-1,7,.035,8,0x269bd0);water.rotation.y=-.12;
+            for(let i=0;i<5;i++){ball(environment,-2+i, .12,-1-i*.7,.35,.06,.55,0x8c9295);}
+          }else if(type==='home'){
+            box(environment,2,.75,-2,2.4,1.5,1.8,0xe6b77c);
+            let roof=new THREE.Mesh(new THREE.ConeGeometry(1.8,.9,4),mat(0x9b463c));roof.position.set(2,1.95,-2);roof.rotation.y=Math.PI/4;environment.add(roof);
+            box(environment,2,.45,-1.05,.48,.9,.08,0x65432d);
+          }else if(type==='cave'){
+            ball(environment,0,1.5,-3,3.2,2.1,1.1,0x55566b);
+            box(environment,0,.1,-1.9,2.2,.15,2,0x171c2b);
+          }else if(type==='sky'){
+            for(let i=0;i<5;i++)ball(environment,-4+i*2,3+(i%2),-4,.8,.35,.5,0xe9f5ff);
+          }else if(type==='food'){
+            box(environment,0,.25,-1,2.4,.12,1.2,0x8b552e);
+            ball(environment,0,.55,-1,.38,.28,.38,0xff7b28);
+            for(let i=0;i<4;i++)ball(environment,-.65+i*.42,.48,-.9,.13,.12,.13,0xffd94c);
+          }else{
+            for(let i=0;i<13;i++)tree((i%2?1:-1)*(2.8+(i%4)*.8),-3-(i%5)*1.3,2.7+(i%3)*.5);
+            if(type==='garden'){for(let i=0;i<12;i++)ball(environment,-3+(i%6),.15,-1-(i%3),.12,.2,.12,0xffd85c);}
+          }
+          for(let i=0;i<18;i++)ball(environment,(Math.sin(i*9+n)*5),.08,-3-(i%5),.07,.08,.07,0xffe18a);
+        }
+        function classify(text){let s=text.toLowerCase();if(/sungai|air|danau|berenang|menyeberang/.test(s))return 'river';if(/rumah|pulang|pintu|kamar/.test(s))return 'home';if(/gua|gelap|batu besar|terowongan/.test(s))return 'cave';if(/terbang|langit|awan|burung mengepak/.test(s))return 'sky';if(/makan|wortel|buah|minum/.test(s))return 'food';if(/bunga|taman|kupu|kebun/.test(s))return 'garden';return 'forest';}
+        function chooseAction(text){let s=text.toLowerCase();if(/tolong|menolong|membantu|kesulitan|jatuh/.test(s))return 'help';if(/terbang|mengepak/.test(s))return 'fly';if(/lari|berlari|mengejar/.test(s))return 'run';if(/lompat|melompat/.test(s))return 'jump';if(/senang|bahagia|tertawa|gembira/.test(s))return 'happy';if(/tidur|beristirahat/.test(s))return 'rest';return 'walk';}
+        function setScene(n){index=(n+sentences.length)%sentences.length;let text=sentences[index];let type=classify(text);action=chooseAction(text);makeEnvironment(type,index);bunny.position.set(-1+(index%3)*.16,0,0);bird.position.set(1,.25,0);camera.position.set(Math.sin(index*.8)*.65,3.2,8.5+((index%2)*.4));camera.lookAt(0,1,0);document.getElementById('counter').innerText='ADEGAN '+(index+1)+' / '+sentences.length+' • '+type.toUpperCase();document.getElementById('caption').innerText=text;lastChange=clock.getElapsedTime();}
+        function nextScene(){setScene(index+1);}function previousScene(){setScene(index-1);}
+        function togglePlay(){playing=!playing;document.getElementById('playButton').innerText=playing?'JEDA':'PUTAR';}
+        function init(){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,100);camera.position.set(0,3.2,8.5);camera.lookAt(0,1,0);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);document.body.insertBefore(renderer.domElement,document.body.firstChild);scene.add(new THREE.HemisphereLight(0xc4e4ff,0x34452e,2));let light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(-4,8,5);scene.add(light);environment=new THREE.Group();scene.add(environment);bunny=makeBunny();bird=makeBird();clock=new THREE.Clock();setScene(0);window.addEventListener('resize',resize);animate();}
+        function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+        function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();if(playing){if(t-lastChange>duration)nextScene();let v=Math.sin(t*4);bunny.position.y=action==='jump'?Math.abs(v)*.8:action==='rest'?-.08:Math.abs(v)*.12;if(action==='run'){bunny.position.x=-1+Math.sin(t*3)*.65;}else if(action==='help'){bunny.rotation.z=Math.sin(t*2)*.12;}else if(action==='happy'){bunny.rotation.y=Math.sin(t*3)*.4;}else{bunny.rotation.y=Math.sin(t*.8)*.12;}bird.position.y=.25+Math.sin(t*3)*.15;bird.position.x=action==='fly'?Math.sin(t*1.7)*1.3:1+Math.sin(t*.7)*.2;if(wings.length===2){wings[0].rotation.z=Math.sin(t*12)*.5;wings[1].rotation.z=-Math.sin(t*12)*.5;}}
+          renderer.render(scene,camera);}
+        function loadThree(){let urls=['https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js','https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'];let i=0;function next(){if(window.THREE){try{init();}catch(e){document.getElementById('message').innerText='3D error: '+e.message;}return;}if(i>=urls.length){document.getElementById('message').innerText='Three.js gagal dimuat. Periksa internet.';return;}let sc=document.createElement('script');sc.src=urls[i++];sc.onload=next;sc.onerror=next;document.head.appendChild(sc);}next();}
+        window.addEventListener('load',loadThree);
+        </script></body></html>
+        """.trimIndent()
     }
 
-    if (index >= urls.length) {
-      showError('Three.js gagal dimuat. Periksa koneksi internet.');
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = urls[index++];
-    script.onload = tryNext;
-    script.onerror = tryNext;
-    document.head.appendChild(script);
-  }
-
-  tryNext();
-}       
-        function mat(color) {
-          return new THREE.MeshStandardMaterial({
-            color: color, roughness: 0.8
-          });
-        }
-
-        function sphere(parent, x,y,z,sx,sy,sz,color) {
-          const mesh = new THREE.Mesh(
-            new THREE.SphereGeometry(1,24,18), mat(color));
-          mesh.position.set(x,y,z);
-          mesh.scale.set(sx,sy,sz);
-          parent.add(mesh);
-          return mesh;
-        }
-
-        function makeTree(x,z,h) {
-          const trunk = new THREE.Mesh(
-            new THREE.CylinderGeometry(.13,.2,h*.55,8),
-            mat(0x765039));
-          trunk.position.set(x,h*.275,z);
-          scene.add(trunk);
-
-          const leaves = new THREE.Mesh(
-            new THREE.ConeGeometry(h*.32,h*.75,9),
-            mat(0x176b50));
-          leaves.position.set(x,h*.78,z);
-          scene.add(leaves);
-        }
-
-        function createBunny() {
-          const group = new THREE.Group();
-
-          sphere(group,0,0.65,0,.48,.52,.38,0xffffff);
-          sphere(group,0,1.25,0,.40,.39,.36,0xffffff);
-
-          const ear1 = sphere(group,-.19,1.78,0,.12,.48,.12,0xffffff);
-          const ear2 = sphere(group,.19,1.78,0,.12,.48,.12,0xffffff);
-          ear1.rotation.z=-.12;
-          ear2.rotation.z=.12;
-
-          sphere(group,-.14,1.3,.32,.045,.055,.035,0x202030);
-          sphere(group,.14,1.3,.32,.045,.055,.035,0x202030);
-          sphere(group,0,1.18,.36,.07,.05,.04,0xffa2ad);
-
-          // Hoodie biru
-          sphere(group,0,.72,.02,.49,.34,.40,0x278cff);
-          sphere(group,0,.82,.39,.11,.12,.04,0xdceaff);
-
-          // Kaki
-          sphere(group,-.24,.17,.12,.18,.16,.23,0xffffff);
-          sphere(group,.24,.17,.12,.18,.16,.23,0xffffff);
-
-          group.position.set(-1.1,0,0);
-          scene.add(group);
-          return group;
-        }
-
-        function createBird() {
-          const group = new THREE.Group();
-
-          sphere(group,0,.48,0,.34,.38,.30,0xffd928);
-          sphere(group,0,.25,.26,.18,.12,.18,0xffe95c);
-
-          sphere(group,-.12,.58,.26,.045,.055,.035,0x171717);
-          sphere(group,.12,.58,.26,.045,.055,.035,0x171717);
-
-          const beak = new THREE.Mesh(
-            new THREE.ConeGeometry(.09,.2,5),
-            mat(0xff8a21));
-          beak.rotation.x=Math.PI/2;
-          beak.position.set(0,.43,.36);
-          group.add(beak);
-
-          const leftWing = sphere(
-            group,-.31,.48,0,.20,.09,.20,0xffb900);
-          const rightWing = sphere(
-            group,.31,.48,0,.20,.09,.20,0xffb900);
-
-          wings=[leftWing,rightWing];
-          group.position.set(1.1,.4,0);
-          scene.add(group);
-          return group;
-        }
-
-        function init() {
-          scene = new THREE.Scene();
-          scene.background = new THREE.Color(0x14264a);
-          scene.fog = new THREE.Fog(0x14264a,9,24);
-
-          camera = new THREE.PerspectiveCamera(
-            48, window.innerWidth/window.innerHeight,.1,100);
-          camera.position.set(0,3.4,8);
-          camera.lookAt(0,1,0);
-
-          renderer = new THREE.WebGLRenderer({antialias:true});
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-          renderer.setSize(window.innerWidth,window.innerHeight);
-          renderer.shadowMap.enabled=true;
-          document.body.appendChild(renderer.domElement);
-
-          scene.add(new THREE.HemisphereLight(0xb9d8ff,0x29452c,2));
-
-          const moonLight = new THREE.DirectionalLight(0xffffff,2);
-          moonLight.position.set(-4,8,5);
-          scene.add(moonLight);
-
-          // Bulan
-          sphere(scene,3.5,5,-5,.75,.75,.75,0xfff0b0);
-
-          // Tanah
-          const ground = new THREE.Mesh(
-            new THREE.PlaneGeometry(40,40),
-            mat(0x214c39));
-          ground.rotation.x=-Math.PI/2;
-          ground.position.y=-.02;
-          scene.add(ground);
-
-          // Pepohonan
-          for(let i=0;i<16;i++) {
-            const side=i%2===0 ? -1 : 1;
-            makeTree(side*(3.3+(i%4)*.9),-2-(i%5)*1.5,2.8+(i%3));
-          }
-
-          // Bintang
-          for(let i=0;i<55;i++) {
-            const star=sphere(scene,
-              (Math.random()-.5)*16,
-              3+Math.random()*5,
-              -7-Math.random()*3,
-              .035,.035,.035,0xfff4c2);
-          }
-
-          bunny=createBunny();
-          bird=createBird();
-
-          window.addEventListener('resize',resize);
-          animate();
-        }
-
-        function resize() {
-          camera.aspect=window.innerWidth/window.innerHeight;
-          camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth,window.innerHeight);
-        }
-
-        function animate() {
-          requestAnimationFrame(animate);
-          const t=clock.getElapsedTime();
-
-          if(running) {
-            bunny.position.y=Math.abs(Math.sin(t*2.2))*.17;
-            bunny.rotation.y=Math.sin(t*.5)*.12;
-
-            bird.position.y=.4+Math.sin(t*3)*.12;
-            bird.position.x=1.1+Math.sin(t*.7)*.22;
-
-            if(wings.length===2) {
-              wings[0].rotation.z=Math.sin(t*12)*.55;
-              wings[1].rotation.z=-Math.sin(t*12)*.55;
-            }
-          }
-
-          renderer.render(scene,camera);
-        }
-
-        function toggleAnimation() {
-          running=!running;
-          document.getElementById('playButton').innerText=
-            running ? 'JEDA' : 'MULAI';
-        }
-
-        function resetScene() {
-          clock.start();
-          running=true;
-          document.getElementById('playButton').innerText='JEDA';
-        }
-              
-window.addEventListener('load', function() {
-    document.getElementById('message').innerText = 'MULAI MEMUAT 3D...';
-    loadThree();
-});
-
-setTimeout(function() {
-    if (!window.THREE) {
-        showError('Three.js tidak berhasil dimuat dari CDN.');
-    }
-}, 10000);
-</script>
-</body>
-</html>
-""".trimIndent()
-}
- var webView by remember { mutableStateOf<WebView?>(null) }
-
+    var webView by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) {
-        onDispose {
-            webView?.stopLoading()
-            webView?.destroy()
-            webView = null
-        }
+        onDispose { webView?.stopLoading(); webView?.destroy(); webView = null }
     }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF080D1B))
-    ) {
-        Button(
-            onClick = onBack,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp)
-        ) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF080D1B))) {
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
             Text("KEMBALI KE KIDS AUTO CLIPPER")
         }
-
         AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             factory = { context ->
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
-                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                     settings.domStorageEnabled = true
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
+                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                     webChromeClient = WebChromeClient()
                     webViewClient = WebViewClient()
-                    loadDataWithBaseURL(
-                        "https://appassets.androidplatform.net/",
-                        html,
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
+                    loadDataWithBaseURL("https://appassets.androidplatform.net/", html, "text/html", "UTF-8", null)
                     webView = this
                 }
             }
