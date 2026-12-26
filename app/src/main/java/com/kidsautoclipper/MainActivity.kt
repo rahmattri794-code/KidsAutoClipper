@@ -132,15 +132,7 @@ var processing by remember {
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Navy)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
+            Text(
             "KIDS AUTO",
             color = White,
             fontSize = 27.sp,
@@ -611,13 +603,14 @@ var processing by remember {
             fontSize = 11.sp
         )
 
-        Text(
+                Text(
             "CREATE • CLIP • EXPORT",
             color = Blue,
             fontSize = 10.sp
         )
     }
     }
+}
 fun createOfflineStory(topicInput: String): String {
     val topic = topicInput.trim().ifBlank { "Petualangan di Hutan Ajaib" }
     val title = topic.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("id", "ID")) else it.toString() }
