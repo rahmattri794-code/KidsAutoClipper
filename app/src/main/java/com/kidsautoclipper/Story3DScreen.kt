@@ -103,8 +103,51 @@ fun Story3DScreen(
         function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
         function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();if(playing){if(t-lastChange>duration)nextScene();let v=Math.sin(t*4);bunny.position.y=action==='jump'?Math.abs(v)*.8:action==='rest'?-.08:Math.abs(v)*.12;if(action==='run'){bunny.position.x=-1+Math.sin(t*3)*.65;}else if(action==='help'){bunny.rotation.z=Math.sin(t*2)*.12;}else if(action==='happy'){bunny.rotation.y=Math.sin(t*3)*.4;}else{bunny.rotation.y=Math.sin(t*.8)*.12;}bird.position.y=.25+Math.sin(t*3)*.15;bird.position.x=action==='fly'?Math.sin(t*1.7)*1.3:1+Math.sin(t*.7)*.2;if(wings.length===2){wings[0].rotation.z=Math.sin(t*12)*.5;wings[1].rotation.z=-Math.sin(t*12)*.5;}}
           renderer.render(scene,camera);}
-        function loadThree(){let urls=['https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js','https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'];let i=0;function next(){if(window.THREE){try{init();}catch(e){document.getElementById('message').innerText='3D error: '+e.message;}return;}if(i>=urls.length){document.getElementById('message').innerText='Three.js gagal dimuat. Periksa internet.';return;}let sc=document.createElement('script');sc.src=urls[i++];sc.onload=next;sc.onerror=next;document.head.appendChild(sc);}next();}
-        window.addEventListener('load',loadThree);
+        function setStatus(text) {
+    document.getElementById('message').innerText = text;
+}
+
+window.onerror = function(message, source, line) {
+    setStatus('Error animasi: ' + message + ' baris ' + line);
+};
+
+function loadThree() {
+    setStatus('Sedang memuat animasi 3D...');
+
+    let urls = [
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js',
+        'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'
+    ];
+
+    let i = 0;
+
+    function next() {
+        if (window.THREE) {
+            try {
+                init();
+                setStatus('Mesin animasi 3D berhasil dimuat!');
+            } catch (e) {
+                setStatus('WebGL error: ' + e.message);
+            }
+            return;
+        }
+
+        if (i >= urls.length) {
+            setStatus('Three.js gagal dimuat. Periksa koneksi internet.');
+            return;
+        }
+
+        let script = document.createElement('script');
+        script.src = urls[i++];
+        script.onload = next;
+        script.onerror = next;
+        document.head.appendChild(script);
+    }
+
+    next();
+}
+
+window.addEventListener('load', loadThree);
         </script></body></html>
         """.trimIndent()
     }
