@@ -28,21 +28,22 @@ fun Story3DScreen(onBack: () -> Unit) {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
           html,body { margin:0; width:100%; height:100%; overflow:hidden;
-            background:#101d39; font-family:Arial; }
+            background:radial-gradient(circle at 50% 25%,#203c70 0%,#101d39 55%,#080d1b 100%); font-family:Arial, sans-serif; }
           canvas { display:block; }
           #controls { position:absolute; bottom:18px; left:0; right:0;
             display:flex; justify-content:center; gap:12px; }
-          button { border:0; border-radius:14px; padding:13px 22px;
-            background:#168bff; color:white; font-weight:bold; font-size:15px; }
+          button { border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:14px 24px;
+            background:linear-gradient(135deg,#168bff,#7657ed); color:white; font-weight:800; font-size:14px;
+            box-shadow:0 8px 24px rgba(22,139,255,.28); }
           #title { position:absolute; top:16px; left:0; right:0;
             text-align:center; color:white; font-weight:bold;
-            text-shadow:0 2px 5px #000; font-size:18px; }
+            text-shadow:0 2px 5px #000; font-size:18px; letter-spacing:1px; }
           #message { position:absolute; top:46px; left:0; right:0;
             text-align:center; color:#dceaff; font-size:12px; }
         </style>
         </head>
         <body>
-        <div id="title">BIMO & PIPI — DUNIA 3D</div>
+        <div id="title">KIDSAUTOCLIPPER • 3D STORY WORLD</div>
         <div id="message">Hutan Cahaya Bulan</div>
         <div id="controls">
           <button onclick="toggleAnimation()" id="playButton">JEDA</button>                                                        
