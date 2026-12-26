@@ -117,7 +117,6 @@ fun KidsAutoClipperScreen() {
 
     if (showStory3D) {
         Story3DScreen(
-            storyText = storyText,
             onBack = { showStory3D = false }
         )
     } else {
