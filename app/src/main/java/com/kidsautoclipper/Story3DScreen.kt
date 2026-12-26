@@ -126,8 +126,30 @@ fun Story3DScreen(
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
                     setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                    webChromeClient = WebChromeClient()
-                    webViewClient = WebViewClient()
+                    webChromeClient = object : WebChromeClient() {
+    override fun onConsoleMessage(
+        consoleMessage: android.webkit.ConsoleMessage
+    ): Boolean {
+        android.util.Log.e(
+            "KIDS3D",
+            consoleMessage.message()
+        )
+        return true
+    }
+}
+
+webViewClient = object : WebViewClient() {
+    override fun onReceivedError(
+        view: WebView,
+        request: android.webkit.WebResourceRequest,
+        error: android.webkit.WebResourceError
+    ) {
+        android.util.Log.e(
+            "KIDS3D",
+            "Web error: ${error.description}"
+        )
+    }
+}
                     loadDataWithBaseURL("https://appassets.androidplatform.net/", html, "text/html", "UTF-8", null)
                     webView = this
                 }
