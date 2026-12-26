@@ -456,20 +456,20 @@ fun KidsAutoClipperScreen() {
                             command.toString()
                         )
 
-                        if (
-                            ReturnCode.isSuccess(session.returnCode) &&
-                            output.exists() &&
-                            output.length() > 0
-                        ) {
-                            saveVideoToGallery(context, output)
-                            successCount++
-                        
+
+if (
+    ReturnCode.isSuccess(session.returnCode) &&
+    output.exists() &&
+    output.length() > 0
+) {
+    saveVideoToGallery(context, output)
+    successCount++
 } else {
     val ffmpegError = session.allLogsAsString()
     val detail = ffmpegError.takeLast(2500)
 
     throw Exception(
-        "FFmpeg gagal pada klip ${index + 1}:\n$detail"
+        "FFmpeg gagal pada klip ${index + 1}: $detail"
     )
 }
                         activity.runOnUiThread {
