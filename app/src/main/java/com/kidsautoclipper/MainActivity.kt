@@ -427,7 +427,7 @@ fun KidsAutoClipperScreen() {
                                 command.append("-map 0:a? ")
                             }
 
-                            command.append("-c:v libx264 -preset ultrafast -pix_fmt yuv420p ")
+                            command.append("-c:v libopenh264 -b:v 2M -pix_fmt yuv420p ")
                             command.append("-c:a aac -b:a 128k -movflags +faststart ")
                             command.append(shellQuote(output.absolutePath))
 
