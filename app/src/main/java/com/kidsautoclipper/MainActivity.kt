@@ -74,10 +74,11 @@ fun KidsAutoClipperScreen() {
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var musicUri by remember { mutableStateOf<Uri?>(null) }
     var clips by remember { mutableStateOf<List<ClipSegment>>(emptyList()) }
-    var status by remember { mutableStateOf("Pilih video untuk mulai") }
-    var processing by remember { mutableStateOf(false) }
-var status by remember {
-    mutableStateOf("Siap digunakan")
+    var status by remember {
+    mutableStateOf("Pilih video untuk mulai")
+}
+var processing by remember {
+    mutableStateOf(false)
 }
     // Fitur dongeng offline dan narator Android
     var storyTopic by remember { mutableStateOf("") }
@@ -117,12 +118,20 @@ var status by remember {
         }
     }
 
+    if (showStory3D) {
     Story3DScreen(
-    storyText = storyText,
-    onBack = { showStory3D = false }
-)
-        )
-    } else {
+        storyText = storyText,
+        onBack = { showStory3D = false }
+    )
+} else {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Navy)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
