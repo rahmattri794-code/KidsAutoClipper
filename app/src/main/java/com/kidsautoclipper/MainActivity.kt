@@ -441,8 +441,8 @@ fun KidsAutoClipperScreen() {
                                 saveVideoToGallery(context, output)
                                 successCount++
                             } else {
-                                val detail = session.allLogsAsString().takeLast(2500)
-                                throw Exception("Klip ${index + 1} gagal: $detail")
+                                val detail = "Kode FFmpeg: ${session.returnCode}"
+throw Exception("Klip ${index + 1} gagal: $detail")
                             }
                         }
 
