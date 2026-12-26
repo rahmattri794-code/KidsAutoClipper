@@ -115,9 +115,10 @@ fun KidsAutoClipperScreen() {
         }
     }
 
-    if (showStory3D) {
-        Story3DScreen(
-            onBack = { showStory3D = false }
+    Story3DScreen(
+    storyText = storyText,
+    onBack = { showStory3D = false }
+)
         )
     } else {
     Column(
