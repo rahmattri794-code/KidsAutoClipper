@@ -76,6 +76,15 @@ fun KidsAutoClipperScreen() {
     var clips by remember { mutableStateOf<List<ClipSegment>>(emptyList()) }
     var status by remember { mutableStateOf("Pilih video untuk mulai") }
     var processing by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableStateOf(0f) }
+    var projectHistory by remember {
+        mutableStateOf(
+            context.getSharedPreferences("kids_auto_clipper", Context.MODE_PRIVATE)
+                .getString("history", "")!!
+                .split("\n").filter { it.isNotBlank() }.take(8)
+        )
+    }
+    var thumbnailBusy by remember { mutableStateOf(false) }
 
     // Fitur dongeng offline dan narator Android
     var storyTopic by remember { mutableStateOf("") }
@@ -130,7 +139,7 @@ fun KidsAutoClipperScreen() {
         )
 
         Text(
-            "CLIPPER 6.0",
+            "CLIPPER STUDIO",
             color = Blue,
             fontSize = 30.sp,
             fontWeight = FontWeight.Black
@@ -143,6 +152,20 @@ fun KidsAutoClipperScreen() {
         )
 
         Spacer(Modifier.height(22.dp))
+
+        NeonCard("WELCOME TO YOUR CREATIVE STUDIO") {
+            Text(
+                "Buat video cerita anak, potong momen terbaik, lalu simpan hasilnya langsung ke galeri.",
+                color = Muted,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudioStat("VIDEO", if (videoUri == null) "Belum dipilih" else "Siap diedit", Modifier.weight(1f))
+                StudioStat("KLIP", clips.size.toString(), Modifier.weight(1f))
+                StudioStat("MUSIK", if (musicUri == null) "Opsional" else "Dipilih", Modifier.weight(1f))
+            }
+        }
 
         NeonCard("DONGENG OTOMATIS OFFLINE") {
             Text(
@@ -404,6 +427,41 @@ fun KidsAutoClipperScreen() {
             }
         }
 
+        NeonCard("THUMBNAIL MAKER") {
+            Text(
+                "Ambil gambar sampul dari video yang dipilih dan simpan sebagai JPG ke galeri.",
+                color = Muted,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            NeonButton(
+                text = if (thumbnailBusy) "MEMBUAT THUMBNAIL..." else "▣ BUAT THUMBNAIL DARI VIDEO",
+                enabled = videoUri != null && !thumbnailBusy,
+                purple = true
+            ) {
+                val source = videoUri
+                if (source == null) {
+                    status = "Pilih video terlebih dahulu"
+                } else {
+                    thumbnailBusy = true
+                    thread {
+                        try {
+                            createThumbnailFromVideo(context, source)
+                            activity.runOnUiThread {
+                                thumbnailBusy = false
+                                status = "Thumbnail JPG berhasil disimpan ke galeri."
+                            }
+                        } catch (e: Exception) {
+                            activity.runOnUiThread {
+                                thumbnailBusy = false
+                                status = "Thumbnail gagal: ${e.message}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         NeonCard("BACKGROUND MUSIC") {
             NeonButton("♫ PILIH MUSIK DARI HP") {
                 musicPicker.launch(arrayOf("audio/*"))
@@ -469,6 +527,7 @@ fun KidsAutoClipperScreen() {
                 }
 
                 processing = true
+                exportProgress = 0f
                 status = "Menyiapkan export..."
 
                 thread {
@@ -486,6 +545,7 @@ fun KidsAutoClipperScreen() {
                         selectedClips.forEachIndexed { index, clip ->
                             activity.runOnUiThread {
                                 status = "Merender klip ${index + 1} dari ${selectedClips.size}"
+                                exportProgress = index.toFloat() / selectedClips.size.toFloat()
                             }
 
                             val output = File(
@@ -557,6 +617,11 @@ fun KidsAutoClipperScreen() {
 
                         activity.runOnUiThread {
                             processing = false
+                            exportProgress = 1f
+                            val entry = "${java.text.SimpleDateFormat("dd/MM HH:mm", Locale("id", "ID")).format(java.util.Date())} • $successCount video berhasil"
+                            projectHistory = (listOf(entry) + projectHistory).take(8)
+                            context.getSharedPreferences("kids_auto_clipper", Context.MODE_PRIVATE)
+                                .edit().putString("history", projectHistory.joinToString("\n")).apply()
                             status = "BERHASIL! $successCount klip tersimpan di Galeri."
                         }
 
@@ -566,6 +631,33 @@ fun KidsAutoClipperScreen() {
                             status = "Export gagal: ${e.message}"
                         }
                     }
+                }
+            }
+        }
+
+        if (processing || exportProgress > 0f) {
+            NeonCard("RENDER PROGRESS") {
+                Text(
+                    if (processing) "Proses berjalan • ${(exportProgress * 100).toInt()}%" else "Export selesai • 100%",
+                    color = White,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = exportProgress.coerceIn(0f, 1f),
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Green,
+                    trackColor = Navy
+                )
+            }
+        }
+
+        NeonCard("PROJECT HISTORY") {
+            if (projectHistory.isEmpty()) {
+                Text("Belum ada riwayat export.", color = Muted, fontSize = 12.sp)
+            } else {
+                projectHistory.forEach { item ->
+                    Text("• $item", color = White, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
         }
@@ -582,7 +674,7 @@ fun KidsAutoClipperScreen() {
         Spacer(Modifier.height(20.dp))
 
         Text(
-            "KIDS AUTO CLIPPER 6.0",
+            "KIDSAUTOCLIPPER • CREATIVE STUDIO",
             color = Muted,
             fontSize = 11.sp
         )
@@ -847,6 +939,64 @@ fun saveVideoToGallery(
     } catch (e: Exception) {
         resolver.delete(uri, null, null)
         throw e
+    }
+}
+
+@Composable
+fun StudioStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Navy, RoundedCornerShape(12.dp))
+            .padding(10.dp)
+    ) {
+        Text(label, color = Blue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(4.dp))
+        Text(value, color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+fun createThumbnailFromVideo(context: Context, uri: Uri) {
+    val retriever = MediaMetadataRetriever()
+    var bitmap: Bitmap? = null
+    try {
+        retriever.setDataSource(context, uri)
+        val frame = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            ?: throw Exception("Frame video tidak bisa dibaca")
+        bitmap = frame
+
+        val name = "KidsAutoClipper_Thumbnail_${System.currentTimeMillis()}.jpg"
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KidsAutoClipper")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val resolver = context.contentResolver
+        val imageUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw Exception("Tidak bisa membuat file thumbnail")
+        try {
+            resolver.openOutputStream(imageUri).use { stream ->
+                requireNotNull(stream) { "Tidak bisa membuka penyimpanan thumbnail" }
+                if (!frame.compress(Bitmap.CompressFormat.JPEG, 92, stream)) {
+                    throw Exception("Gagal mengubah gambar menjadi JPG")
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val completed = ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                resolver.update(imageUri, completed, null, null)
+            }
+        } catch (e: Exception) {
+            resolver.delete(imageUri, null, null)
+            throw e
+        }
+    } finally {
+        bitmap?.recycle()
+        retriever.release()
     }
 }
 
