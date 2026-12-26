@@ -4,8 +4,6 @@ name: Build Kids Auto Clipper APK
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 jobs:
@@ -27,13 +25,22 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build debug APK with diagnostics
-        run: gradle assembleDebug --stacktrace --info --no-daemon
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/kidsautoclipper-release.jks
 
-      - name: Upload APK
-        if: success()
+      - name: Build signed APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace --no-daemon
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: KidsAutoClipper-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: KidsAutoClipper-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
