@@ -350,9 +350,116 @@ fun KidsAutoClipperScreen() {
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
 
-        
+        NeonCard("EXPORT VIDEO") {
+            NeonButton(
+                text = if (processing) "SEDANG MEMPROSES..." 
+                else "▶ EXPORT SEMUA KLIP TERPILIH",
+                enabled = !processing
+            ) {
+                val selectedClips = clips.filter { it.selected }
+                val selectedVideo = videoUri
+                val selectedMusic = musicUri
+
+                if (selectedVideo == null) {
+                    status = "Pilih video terlebih dahulu"
+                    return@NeonButton
+                }
+
+                if (selectedClips.isEmpty()) {
+                    status = "Pilih minimal satu klip"
+                    return@NeonButton
+                }
+
+                processing = true
+                status = "Menyiapkan export..."
+
+                thread {
+                    try {
+                        val inputVideo = copyToCache(
+                            context, selectedVideo, "auto_clip_input.mp4"
+                        )
+
+                        val inputMusic = selectedMusic?.let {
+                            copyToCache(context, it, "auto_clip_music")
+                        }
+
+                        var successCount = 0
+
+                        selectedClips.forEachIndexed { index, clip ->
+                            activity.runOnUiThread {
+                                status = "Merender klip ${index + 1} dari ${selectedClips.size}"
+                            }
+
+                            val output = File(
+                                context.cacheDir,
+                                "auto_clip_${index + 1}.mp4"
+                            )
+
+                            if (output.exists()) output.delete()
+
+                            val fade = minOf(0.5, clip.duration / 4.0)
+                            val fadeOut = clip.duration - fade
+
+                            val filters =
+                                "scale=720:1280:force_original_aspect_ratio=increase," +
+                                "crop=720:1280,setsar=1," +
+                                "fade=t=in:st=0:d=$fade," +
+                                "fade=t=out:st=$fadeOut:d=$fade"
+
+                            val command = StringBuilder()
+                            command.append("-y -ss ${clip.start} ")
+                            command.append("-i ${shellQuote(inputVideo.absolutePath)} ")
+
+                            if (inputMusic != null) {
+                                command.append("-stream_loop -1 ")
+                                command.append("-i ${shellQuote(inputMusic.absolutePath)} ")
+                            }
+
+                            command.append("-t ${clip.duration} ")
+                            command.append("-vf \"$filters\" ")
+                            command.append("-map 0:v:0 ")
+
+                            if (inputMusic != null) {
+                                command.append("-map 1:a:0? ")
+                            } else {
+                                command.append("-map 0:a? ")
+                            }
+
+                            command.append("-c:v libx264 -preset ultrafast -pix_fmt yuv420p ")
+                            command.append("-c:a aac -b:a 128k -movflags +faststart ")
+                            command.append(shellQuote(output.absolutePath))
+
+                            val session = FFmpegKit.execute(command.toString())
+
+                            if (
+                                ReturnCode.isSuccess(session.returnCode) &&
+                                output.exists() &&
+                                output.length() > 0
+                            ) {
+                                saveVideoToGallery(context, output)
+                                successCount++
+                            } else {
+                                val detail = session.allLogsAsString().takeLast(2500)
+                                throw Exception("Klip ${index + 1} gagal: $detail")
+                            }
+                        }
+
+                        activity.runOnUiThread {
+                            processing = false
+                            status = "BERHASIL! $successCount klip tersimpan di Galeri."
+                        }
+
+                    } catch (e: Exception) {
+                        activity.runOnUiThread {
+                            processing = false
+                            status = "Export gagal: ${e.message}"
+                        }
+                    }
+                }
+            }
+        }
 
         Spacer(Modifier.height(15.dp))
 
