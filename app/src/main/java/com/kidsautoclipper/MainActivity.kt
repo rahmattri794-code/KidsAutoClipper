@@ -1,6 +1,7 @@
 
 package com.kidsautoclipper
-
+import org.json.JSONArray
+import org.json.JSONObject
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -54,7 +55,60 @@ data class ClipSegment(
     val score: Double,
     val selected: Boolean = true
 )
+data class SavedStory(
+    val id: Long,
+    val title: String,
+    val text: String
+)
 
+private const val STORY_PREFS = "kids_story_storage"
+private const val STORY_KEY = "saved_stories"
+
+fun loadSavedStories(context: Context): List<SavedStory> {
+    val prefs = context.getSharedPreferences(
+        STORY_PREFS,
+        Context.MODE_PRIVATE
+    )
+
+    val raw = prefs.getString(STORY_KEY, "[]") ?: "[]"
+
+    return try {
+        val array = JSONArray(raw)
+
+        List(array.length()) { index ->
+            val item = array.getJSONObject(index)
+
+            SavedStory(
+                id = item.optLong("id"),
+                title = item.optString("title"),
+                text = item.optString("text")
+            )
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+fun saveStories(context: Context, stories: List<SavedStory>) {
+    val array = JSONArray()
+
+    stories.forEach { story ->
+        array.put(
+            JSONObject().apply {
+                put("id", story.id)
+                put("title", story.title)
+                put("text", story.text)
+            }
+        )
+    }
+
+    context.getSharedPreferences(
+        STORY_PREFS,
+        Context.MODE_PRIVATE
+    ).edit()
+        .putString(STORY_KEY, array.toString())
+        .apply()
+}
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,8 +135,15 @@ var processing by remember {
     mutableStateOf(false)
 }
     // Fitur dongeng offline dan narator Android
-    var storyTopic by remember { mutableStateOf("") }
-    var storyText by remember { mutableStateOf("") }
+    var savedStories by remember {
+    mutableStateOf(loadSavedStories(context))
+}
+
+var storyTopic by remember { mutableStateOf("") }
+
+var storyText by remember {
+    mutableStateOf(savedStories.firstOrNull()?.text.orEmpty())
+}
     var ttsReady by remember { mutableStateOf(false) }
     var showStory3D by remember { mutableStateOf(false) }
 
@@ -183,10 +244,78 @@ var processing by remember {
             Spacer(Modifier.height(10.dp))
 
             NeonButton("✦ BUAT DONGENG OTOMATIS") {
-                storyText = createOfflineStory(storyTopic)
-                status = "Dongeng berhasil dibuat"
+    val newText = createOfflineStory(storyTopic)
+
+    val newStory = SavedStory(
+        id = System.currentTimeMillis(),
+        title = storyTopic.trim().ifBlank {
+            "Petualangan di Hutan Ajaib"
+        },
+        text = newText
+    )
+
+    savedStories = (listOf(newStory) + savedStories).take(30)
+    saveStories(context, savedStories)
+
+    storyText = newText
+    status = "Dongeng berhasil dibuat dan disimpan otomatis"
             }
 
+        
+                
+
+if (savedStories.isEmpty()) {
+    Text(
+        "Belum ada dongeng tersimpan.",
+        color = Muted,
+        fontSize = 12.sp
+    )
+} else {
+    savedStories.forEach { saved ->
+        Spacer(Modifier.height(8.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Navy, RoundedCornerShape(12.dp))
+                .padding(10.dp)
+        ) {
+            Text(
+                saved.title,
+                color = White,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                saved.text.take(100) + if (saved.text.length > 100) "..." else "",
+                color = Muted,
+                fontSize = 11.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            NeonButton("BUKA DONGENG") {
+                storyTopic = saved.title
+                storyText = saved.text
+                status = "Dongeng berhasil dibuka"
+            }
+
+            NeonButton("HAPUS DONGENG", purple = true) {
+                savedStories = savedStories.filterNot {
+                    it.id == saved.id
+                }
+
+                saveStories(context, savedStories)
+
+                if (storyText == saved.text) {
+                    storyText = ""
+                }
+
+                status = "Dongeng berhasil dihapus"
+            }
+        }
+    }
+}
             if (storyText.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -235,7 +364,7 @@ var processing by remember {
                 }
             }
         }
-
+    }
         NeonCard("VIDEO WORKSPACE") {
             if (videoUri == null) {
                 Box(
