@@ -739,7 +739,6 @@ if (savedStories.isEmpty()) {
         )
     }
     }
-}
 fun createOfflineStory(topicInput: String): String {
     val topic = topicInput.trim().ifBlank { "Petualangan di Hutan Ajaib" }
     val title = topic.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("id", "ID")) else it.toString() }
