@@ -75,7 +75,67 @@ fun Story3DScreen(
         function ball(parent,x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
         function box(parent,x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);parent.add(m);return m;}
         function tree(x,z,h){let g=new THREE.Group();box(g,0,h*.25,0,.24,h*.5,.24,0x765039);ball(g,0,h*.75,0,h*.34,h*.42,h*.34,0x19794d);environment.add(g);g.position.set(x,0,z);}
-        function makeBunny(){let g=new THREE.Group();ball(g,0,.62,0,.43,.48,.34,0xffffff);ball(g,0,1.2,0,.37,.36,.33,0xffffff);let e1=ball(g,-.16,1.66,0,.11,.43,.11,0xffffff),e2=ball(g,.16,1.66,0,.11,.43,.11,0xffffff);e1.rotation.z=-.12;e2.rotation.z=.12;ball(g,-.13,1.25,.29,.04,.05,.03,0x172033);ball(g,.13,1.25,.29,.04,.05,.03,0x172033);ball(g,0,1.12,.31,.06,.04,.03,0xff9eae);ball(g,0,.69,.02,.45,.32,.36,0x258bff);ball(g,-.2,.15,.1,.17,.14,.2,0xffffff);ball(g,.2,.15,.1,.17,.14,.2,0xffffff);g.position.set(-1,0,0);scene.add(g);return g;}
+        
+function makeBunny(){
+    let g = new THREE.Group();
+
+    // Ekor
+    ball(g, 0, .48, -.36, .13, .13, .13, 0xffffff);
+
+    // Badan
+    ball(g, 0, .62, 0, .43, .48, .34, 0xffffff);
+
+    // Kepala
+    ball(g, 0, 1.2, 0, .39, .37, .34, 0xffffff);
+
+    // Telinga luar
+    let e1 = ball(g, -.16, 1.66, 0, .11, .43, .11, 0xffffff);
+    let e2 = ball(g, .16, 1.66, 0, .11, .43, .11, 0xffffff);
+    e1.rotation.z = -.12;
+    e2.rotation.z = .12;
+
+    // Bagian dalam telinga
+    let p1 = ball(g, -.16, 1.67, .095, .055, .30, .025, 0xffa5bd);
+    let p2 = ball(g, .16, 1.67, .095, .055, .30, .025, 0xffa5bd);
+    p1.rotation.z = -.12;
+    p2.rotation.z = .12;
+
+    // Mata
+    ball(g, -.14, 1.25, .30, .045, .06, .035, 0x172033);
+    ball(g, .14, 1.25, .30, .045, .06, .035, 0x172033);
+
+    // Kilau mata
+    ball(g, -.15, 1.27, .333, .012, .015, .009, 0xffffff);
+    ball(g, .13, 1.27, .333, .012, .015, .009, 0xffffff);
+
+    // Hidung dan mulut
+    ball(g, 0, 1.12, .32, .055, .04, .035, 0xff91aa);
+    ball(g, 0, 1.075, .32, .025, .035, .02, 0x754b55);
+
+    // Pipi
+    ball(g, -.25, 1.13, .27, .065, .035, .02, 0xffb5c5);
+    ball(g, .25, 1.13, .27, .065, .035, .02, 0xffb5c5);
+
+    // Baju biru
+    ball(g, 0, .69, .02, .45, .32, .36, 0x258bff);
+
+    // Bagian perut putih
+    ball(g, 0, .68, .365, .23, .22, .035, 0xffffff);
+
+    // Tangan
+    ball(g, -.39, .72, .03, .12, .20, .13, 0xffffff);
+    ball(g, .39, .72, .03, .12, .20, .13, 0xffffff);
+
+    // Kaki
+    ball(g, -.2, .15, .1, .17, .14, .2, 0xffffff);
+    ball(g, .2, .15, .1, .17, .14, .2, 0xffffff);
+
+    g.position.set(-1, 0, 0);
+    scene.add(g);
+
+    return g;
+}
+
         function makeBird(){let g=new THREE.Group();ball(g,0,.48,0,.3,.32,.27,0xffd52d);ball(g,0,.55,.23,.035,.04,.03,0x111111);ball(g,.11,.55,.23,.035,.04,.03,0x111111);let w1=ball(g,-.27,.48,0,.19,.08,.17,0xffb900),w2=ball(g,.27,.48,0,.19,.08,.17,0xffb900);wings=[w1,w2];g.position.set(1,.25,0);scene.add(g);return g;}
         function clearEnvironment(){while(environment.children.length){let o=environment.children.pop();if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();}}
         function makeEnvironment(type,n){
