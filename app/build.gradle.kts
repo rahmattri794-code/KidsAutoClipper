@@ -17,16 +17,17 @@ android {
         versionName = "2.1"
     }
 
-    signingConfigs {
-        create("release") {
-            storeFile = file("kidsautoclipper-release.jks")
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWO
-            RD")
-            storeType = "PKCS12"
-        }
+    
+signingConfigs {
+    create("release") {
+        storeFile = file("kidsautoclipper-release.jks")
+        storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+        keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        storeType = "PKCS12"
     }
+}
+
 
     buildTypes {
         getByName("release") {
