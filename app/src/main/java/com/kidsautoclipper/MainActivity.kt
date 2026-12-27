@@ -363,8 +363,6 @@ if (savedStories.isEmpty()) {
                     status = "Membuka studio animasi 3D gratis"
                 }
             }
-        }
-    }
         NeonCard("VIDEO WORKSPACE") {
             if (videoUri == null) {
                 Box(
@@ -737,6 +735,7 @@ if (savedStories.isEmpty()) {
             color = Blue,
             fontSize = 10.sp
         )
+    }
     }
     }
 fun createOfflineStory(topicInput: String): String {
