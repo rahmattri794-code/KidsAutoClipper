@@ -39,7 +39,18 @@ fun Story3DScreen(
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
         <style>
           html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10233d;font-family:Arial,sans-serif}
-          canvas{display:block}
+          canvas{
+  display:block;
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  z-index:0;
+}
+#top,#message,#caption,#controls{
+  z-index:2;
+}
           #top{position:absolute;top:12px;left:10px;right:10px;text-align:center;color:white;text-shadow:0 2px 5px #000;pointer-events:none}
           #title{font-size:17px;font-weight:900} #counter{font-size:12px;color:#aee3ff;margin-top:5px}
           #caption{position:absolute;left:12px;right:12px;bottom:88px;padding:12px 14px;border-radius:15px;background:rgba(5,13,29,.78);color:white;text-align:center;font-size:14px;line-height:1.4;min-height:38px}
@@ -99,8 +110,13 @@ fun Story3DScreen(
         function setScene(n){index=(n+sentences.length)%sentences.length;let text=sentences[index];let type=classify(text);action=chooseAction(text);makeEnvironment(type,index);bunny.position.set(-1+(index%3)*.16,0,0);bird.position.set(1,.25,0);camera.position.set(Math.sin(index*.8)*.65,3.2,8.5+((index%2)*.4));camera.lookAt(0,1,0);document.getElementById('counter').innerText='ADEGAN '+(index+1)+' / '+sentences.length+' • '+type.toUpperCase();document.getElementById('caption').innerText=text;lastChange=clock.getElapsedTime();}
         function nextScene(){setScene(index+1);}function previousScene(){setScene(index-1);}
         function togglePlay(){playing=!playing;document.getElementById('playButton').innerText=playing?'JEDA':'PUTAR';}
-        function init(){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,100);camera.position.set(0,3.2,8.5);camera.lookAt(0,1,0);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);document.body.insertBefore(renderer.domElement,document.body.firstChild);scene.add(new THREE.HemisphereLight(0xc4e4ff,0x34452e,2));let light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(-4,8,5);scene.add(light);environment=new THREE.Group();scene.add(environment);bunny=makeBunny();bird=makeBird();clock=new THREE.Clock();setScene(0);window.addEventListener('resize',resize);animate();}
-        function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+        function init(){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,100);camera.position.set(0,3.2,8.5);camera.lookAt(0,1,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);document.body.insertBefore(renderer.domElement,document.body.firstChild);scene.add(new THREE.HemisphereLight(0xc4e4ff,0x34452e,2));let light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(-4,8,5);scene.add(light);environment=new THREE.Group();scene.add(environment);bunny=makeBunny();bird=makeBird();clock=new THREE.Clock();setScene(0);window.addEventListener('resize',resize);animate();}
+        function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer=new THREE.WebGLRenderer({
+    antialias:true,
+    alpha:false,
+    powerPreference:'high-performance'
+});
+renderer.setClearColor(0x10233d,1);renderer.setSize(innerWidth,innerHeight);}
         function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();if(playing){if(t-lastChange>duration)nextScene();let v=Math.sin(t*4);bunny.position.y=action==='jump'?Math.abs(v)*.8:action==='rest'?-.08:Math.abs(v)*.12;if(action==='run'){bunny.position.x=-1+Math.sin(t*3)*.65;}else if(action==='help'){bunny.rotation.z=Math.sin(t*2)*.12;}else if(action==='happy'){bunny.rotation.y=Math.sin(t*3)*.4;}else{bunny.rotation.y=Math.sin(t*.8)*.12;}bird.position.y=.25+Math.sin(t*3)*.15;bird.position.x=action==='fly'?Math.sin(t*1.7)*1.3:1+Math.sin(t*.7)*.2;if(wings.length===2){wings[0].rotation.z=Math.sin(t*12)*.5;wings[1].rotation.z=-Math.sin(t*12)*.5;}}
           renderer.render(scene,camera);}
         function setStatus(text) {
