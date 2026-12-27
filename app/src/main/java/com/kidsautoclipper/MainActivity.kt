@@ -1,16 +1,13 @@
 
 package com.kidsautoclipper
-import org.json.JSONArray
-import org.json.JSONObject
+import android.graphics.Bitmap
 import android.content.ContentValues
 import android.content.Context
-import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,7 +36,6 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.concurrent.thread
 import kotlin.math.abs
-import java.util.Locale
 
 private val Navy = Color(0xFF080D1B)
 private val Panel = Color(0xFF111D33)
@@ -55,63 +51,11 @@ data class ClipSegment(
     val score: Double,
     val selected: Boolean = true
 )
-data class SavedStory(
-    val id: Long,
-    val title: String,
-    val text: String
-)
 
-private const val STORY_PREFS = "kids_story_storage"
-private const val STORY_KEY = "saved_stories"
-
-fun loadSavedStories(context: Context): List<SavedStory> {
-    val prefs = context.getSharedPreferences(
-        STORY_PREFS,
-        Context.MODE_PRIVATE
-    )
-
-    val raw = prefs.getString(STORY_KEY, "[]") ?: "[]"
-
-    return try {
-        val array = JSONArray(raw)
-
-        List(array.length()) { index ->
-            val item = array.getJSONObject(index)
-
-            SavedStory(
-                id = item.optLong("id"),
-                title = item.optString("title"),
-                text = item.optString("text")
-            )
-        }
-    } catch (_: Exception) {
-        emptyList()
-    }
-}
-
-fun saveStories(context: Context, stories: List<SavedStory>) {
-    val array = JSONArray()
-
-    stories.forEach { story ->
-        array.put(
-            JSONObject().apply {
-                put("id", story.id)
-                put("title", story.title)
-                put("text", story.text)
-            }
-        )
-    }
-
-    context.getSharedPreferences(
-        STORY_PREFS,
-        Context.MODE_PRIVATE
-    ).edit()
-        .putString(STORY_KEY, array.toString())
-        .apply()
-}
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
             MaterialTheme {
                 KidsAutoClipperScreen()
@@ -119,7 +63,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
 @Composable
 fun KidsAutoClipperScreen() {
     val context = LocalContext.current
@@ -127,37 +70,12 @@ fun KidsAutoClipperScreen() {
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var musicUri by remember { mutableStateOf<Uri?>(null) }
-    var clips by remember { mutableStateOf<List<ClipSegment>>(emptyList()) }
-    var status by remember {
-    mutableStateOf("Pilih video untuk mulai")
-}
-var processing by remember {
-    mutableStateOf(false)
-}
-    // Fitur dongeng offline dan narator Android
-    var savedStories by remember {
-    mutableStateOf(loadSavedStories(context))
-}
-
-var storyTopic by remember { mutableStateOf("") }
-
-var storyText by remember {
-    mutableStateOf(savedStories.firstOrNull()?.text.orEmpty())
-}
-    var ttsReady by remember { mutableStateOf(false) }
-    var showStory3D by remember { mutableStateOf(false) }
-
-    val storyTts = remember(context) {
-        TextToSpeech(context) { result ->
-            ttsReady = result == TextToSpeech.SUCCESS
-        }
+    var clips by remember {
+        mutableStateOf<List<ClipSegment>>(emptyList())
     }
-
-    DisposableEffect(storyTts) {
-        onDispose {
-            storyTts.stop()
-            storyTts.shutdown()
-        }
+    var processing by remember { mutableStateOf(false) }
+    var status by remember {
+        mutableStateOf("Import video untuk mulai")
     }
 
     val videoPicker = rememberLauncherForActivityResult(
@@ -166,7 +84,7 @@ var storyText by remember {
         if (uri != null) {
             videoUri = uri
             clips = emptyList()
-            status = "Video berhasil dipilih"
+            status = "Video berhasil diimpor"
         }
     }
 
@@ -179,12 +97,6 @@ var storyText by remember {
         }
     }
 
-    if (showStory3D) {
-    Story3DScreen(
-        storyText = storyText,
-        onBack = { showStory3D = false }
-    )
-} else {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -193,183 +105,34 @@ var storyText by remember {
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-            Text(
-            "KIDS AUTO",
-            color = White,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
         Text(
-            "CLIPPER 6.0",
-            color = Blue,
-            fontSize = 30.sp,
+            "KIDS AUTO CLIPPER",
+            color = White,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Black
         )
 
         Text(
-            "AUTOMATIC VIDEO HIGHLIGHT STUDIO",
+            "AI VIDEO STUDIO",
+            color = Blue,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
+        Text(
+            "CREATE • CLIP • EDIT • EXPORT",
             color = Muted,
-            fontSize = 10.sp
+            fontSize = 11.sp
         )
 
         Spacer(Modifier.height(22.dp))
 
-        NeonCard("DONGENG OTOMATIS OFFLINE") {
-            Text(
-                "Masukkan tema atau nama tokoh. Cerita dibuat langsung di HP tanpa API berbayar.",
-                color = Muted,
-                fontSize = 12.sp
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            OutlinedTextField(
-                value = storyTopic,
-                onValueChange = { storyTopic = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Tema dongeng, contoh: Kelinci pemberani") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = White,
-                    unfocusedTextColor = White,
-                    focusedBorderColor = Blue,
-                    unfocusedBorderColor = Muted,
-                    focusedLabelColor = Blue,
-                    unfocusedLabelColor = Muted,
-                    cursorColor = Blue
-                )
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            NeonButton("✦ BUAT DONGENG OTOMATIS") {
-    val newText = createOfflineStory(storyTopic)
-
-    val newStory = SavedStory(
-        id = System.currentTimeMillis(),
-        title = storyTopic.trim().ifBlank {
-            "Petualangan di Hutan Ajaib"
-        },
-        text = newText
-    )
-
-    savedStories = (listOf(newStory) + savedStories).take(30)
-    saveStories(context, savedStories)
-
-    storyText = newText
-    status = "Dongeng berhasil dibuat dan disimpan otomatis"
-            }
-
-        
-                
-
-if (savedStories.isEmpty()) {
-    Text(
-        "Belum ada dongeng tersimpan.",
-        color = Muted,
-        fontSize = 12.sp
-    )
-} else {
-    savedStories.forEach { saved ->
-        Spacer(Modifier.height(8.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Navy, RoundedCornerShape(12.dp))
-                .padding(10.dp)
-        ) {
-            Text(
-                saved.title,
-                color = White,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                saved.text.take(100) + if (saved.text.length > 100) "..." else "",
-                color = Muted,
-                fontSize = 11.sp
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            NeonButton("BUKA DONGENG") {
-                storyTopic = saved.title
-                storyText = saved.text
-                status = "Dongeng berhasil dibuka"
-            }
-
-            NeonButton("HAPUS DONGENG", purple = true) {
-                savedStories = savedStories.filterNot {
-                    it.id == saved.id
-                }
-
-                saveStories(context, savedStories)
-
-                if (storyText == saved.text) {
-                    storyText = ""
-                }
-
-                status = "Dongeng berhasil dihapus"
-            }
-        }
-    }
-}
-            if (storyText.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "HASIL DONGENG",
-                    color = Blue,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    storyText,
-                    color = White,
-                    fontSize = 13.sp
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                NeonButton(
-                    text = if (ttsReady) "▶ PUTAR SUARA NARATOR" else "MENYIAPKAN SUARA..."
-                    ,
-                    enabled = ttsReady
-                ) {
-                    storyTts.language = Locale("id", "ID")
-                    storyTts.setSpeechRate(0.88f)
-                    storyTts.setPitch(1.0f)
-                    val speakResult = storyTts.speak(
-                        storyText,
-                        TextToSpeech.QUEUE_FLUSH,
-                        null,
-                        "kids_story_narration"
-                    )
-                    if (speakResult == TextToSpeech.ERROR) {
-                        status = "Narator gagal diputar. Periksa mesin Text-to-Speech HP."
-                    } else {
-                        status = "Narator sedang membacakan dongeng"
-                    }
-                }
-
-                NeonButton("■ HENTIKAN NARATOR", purple = true) {
-                    storyTts.stop()
-                    status = "Narator dihentikan"
-                }
-
-                NeonButton("🎬 BUAT ADEGAN ANIMASI 3D PER KALIMAT") {
-                    storyTts.stop()
-                    showStory3D = true
-                    status = "Membuka studio animasi 3D gratis"
-                }
-            }
-            }
         NeonCard("VIDEO WORKSPACE") {
             if (videoUri == null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(190.dp)
                         .background(
                             Navy,
                             RoundedCornerShape(14.dp)
@@ -377,7 +140,7 @@ if (savedStories.isEmpty()) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "PILIH VIDEO TERLEBIH DAHULU",
+                        "VIDEO PREVIEW",
                         color = Muted
                     )
                 }
@@ -412,79 +175,67 @@ if (savedStories.isEmpty()) {
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            NeonButton("PILIH VIDEO DARI HP") {
+            NeonButton("＋ IMPORT VIDEO") {
                 videoPicker.launch(arrayOf("video/*"))
             }
         }
 
-        NeonCard("AUTO HIGHLIGHT ANALYZER") {
+        NeonCard("AI AUTO CLIP") {
             Text(
-                "Aplikasi akan memeriksa perubahan gambar untuk mencari bagian video yang aktif.",
+                "Analisis video untuk mencari kandidat klip menarik.",
                 color = Muted,
                 fontSize = 12.sp
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             NeonButton(
                 text = if (processing) {
                     "SEDANG MENGANALISIS..."
                 } else {
-                    "✦ ANALISIS VIDEO OTOMATIS"
+                    "✦ ANALYZE VIDEO"
                 },
                 enabled = !processing
             ) {
                 val selected = videoUri
 
                 if (selected == null) {
-                    status = "Pilih video terlebih dahulu"
-                    return@NeonButton
-                }
+                    status = "Import video terlebih dahulu"
+                } else {
+                    processing = true
+                    clips = emptyList()
+                    status = "Menganalisis video..."
 
-                processing = true
-                clips = emptyList()
-                status = "Menganalisis perubahan gambar..."
+                    thread {
+                        try {
+                            val result = analyzeVideo(
+                                context,
+                                selected
+                            )
 
-                thread {
-                    try {
-                        val result = analyzeVideo(context, selected)
-
-                        activity.runOnUiThread {
-                            clips = result
-                            processing = false
-                            status = if (result.isEmpty()) {
-                                "Tidak ditemukan kandidat klip"
-                            } else {
-                                "${result.size} kandidat klip ditemukan"
+                            activity.runOnUiThread {
+                                clips = result
+                                processing = false
+                                status =
+                                    "${result.size} kandidat klip ditemukan"
                             }
-                        }
-                    } catch (e: Exception) {
-                        activity.runOnUiThread {
-                            processing = false
-                            status = "Analisis gagal: ${e.message}"
+                        } catch (e: Exception) {
+                            activity.runOnUiThread {
+                                processing = false
+                                status = "Analisis gagal: ${e.message}"
+                            }
                         }
                     }
                 }
             }
         }
-
         if (clips.isNotEmpty()) {
-            NeonCard("HASIL AUTO CLIP") {
-                Text(
-                    "Pilih bagian video yang ingin diekspor.",
-                    color = Muted,
-                    fontSize = 12.sp
-                )
-
-                Spacer(Modifier.height(10.dp))
-
+            NeonCard("YOUR CLIP RESULTS") {
                 clips.forEachIndexed { index, clip ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
@@ -497,17 +248,14 @@ if (savedStories.isEmpty()) {
                                         item
                                     }
                                 }
-                            },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = Blue
-                            )
+                            }
                         )
 
                         Column(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                "KLIP ${index + 1}",
+                                "CLIP ${index + 1}",
                                 color = White,
                                 fontWeight = FontWeight.Bold
                             )
@@ -518,23 +266,18 @@ if (savedStories.isEmpty()) {
                                 color = Muted,
                                 fontSize = 12.sp
                             )
-
-                            Text(
-                                "Aktivitas visual: " +
-                                    "${(clip.score * 100).toInt()}%",
-                                color = Green,
-                                fontSize = 11.sp
-                            )
                         }
+
+                        Text(
+                            "${(clip.score * 100).toInt()}%",
+                            color = Green
+                        )
                     }
 
                     HorizontalDivider(color = Panel)
                 }
 
-                NeonButton(
-                    text = "PILIH SEMUA KLIP",
-                    purple = true
-                ) {
+                NeonButton("PILIH SEMUA KLIP", purple = true) {
                     clips = clips.map {
                         it.copy(selected = true)
                     }
@@ -549,13 +292,13 @@ if (savedStories.isEmpty()) {
         }
 
         NeonCard("BACKGROUND MUSIC") {
-            NeonButton("♫ PILIH MUSIK DARI HP") {
+            NeonButton("♫ IMPORT MUSIC") {
                 musicPicker.launch(arrayOf("audio/*"))
             }
 
             Text(
                 if (musicUri == null) {
-                    "Audio asli video akan digunakan"
+                    "Menggunakan audio asli video"
                 } else {
                     "Musik tambahan sudah dipilih"
                 },
@@ -564,204 +307,147 @@ if (savedStories.isEmpty()) {
             )
         }
 
-        NeonCard("AUTO EDIT SETTINGS") {
+        NeonCard("EXPORT SETTINGS") {
             Text(
-                "FORMAT VIDEO",
+                "VIDEO RATIO",
                 color = Blue,
                 fontWeight = FontWeight.Bold
             )
 
-            Text(
-                "9:16 VERTICAL • 720 × 1280",
-                color = White
-            )
+            Text("9:16 • 720 × 1280", color = White)
 
             Spacer(Modifier.height(10.dp))
 
             Text(
-                "VIDEO EFFECTS",
+                "OUTPUT FORMAT",
                 color = Blue,
                 fontWeight = FontWeight.Bold
             )
 
-            Text(
-                "CENTER CROP • FADE IN • FADE OUT",
-                color = White
-            )
+            Text("MP4 • H.264", color = White)
         }
-
-                Spacer(Modifier.height(10.dp))
-
-        NeonCard("EXPORT VIDEO") {
+        NeonCard("EXPORT STUDIO") {
             NeonButton(
-                text = if (processing) "SEDANG MEMPROSES..." 
-                else "▶ EXPORT SEMUA KLIP TERPILIH",
+                text = if (processing) {
+                    "SEDANG MEMPROSES..."
+                } else {
+                    "▶ EXPORT SELECTED CLIPS"
+                },
                 enabled = !processing
             ) {
-                val selectedClips = clips.filter { it.selected }
+                val selectedClips = clips.filter {
+                    it.selected
+                }
+
                 val selectedVideo = videoUri
                 val selectedMusic = musicUri
 
                 if (selectedVideo == null) {
-                    status = "Pilih video terlebih dahulu"
-                    return@NeonButton
-                }
-
-                if (selectedClips.isEmpty()) {
+                    status = "Import video terlebih dahulu"
+                } else if (selectedClips.isEmpty()) {
                     status = "Pilih minimal satu klip"
-                    return@NeonButton
-                }
+                } else {
+                    processing = true
+                    status = "Menyiapkan export..."
 
-                processing = true
-                status = "Menyiapkan export..."
-
-                thread {
-                    try {
-                        val inputVideo = copyToCache(
-                            context, selectedVideo, "auto_clip_input.mp4"
-                        )
-
-                        val inputMusic = selectedMusic?.let {
-                            copyToCache(context, it, "auto_clip_music")
-                        }
-
-                        var successCount = 0
-
-                        selectedClips.forEachIndexed { index, clip ->
-                            activity.runOnUiThread {
-                                status = "Merender klip ${index + 1} dari ${selectedClips.size}"
-                            }
-
-                            val output = File(
-                                context.cacheDir,
-                                "auto_clip_${index + 1}.mp4"
+                    thread {
+                        try {
+                            val count = exportClips(
+                                context,
+                                selectedVideo,
+                                selectedMusic,
+                                selectedClips
                             )
 
-                            if (output.exists()) output.delete()
-
-                            val fade = minOf(0.5, clip.duration / 4.0)
-                            val fadeOut = clip.duration - fade
-
-                            val filters =
-                                "scale=720:1280:force_original_aspect_ratio=increase," +
-                                "crop=720:1280,setsar=1," +
-                                "fade=t=in:st=0:d=$fade," +
-                                "fade=t=out:st=$fadeOut:d=$fade"
-
-                            val command = StringBuilder()
-                            command.append("-y -ss ${clip.start} ")
-                            command.append("-i ${shellQuote(inputVideo.absolutePath)} ")
-
-                            if (inputMusic != null) {
-                                command.append("-stream_loop -1 ")
-                                command.append("-i ${shellQuote(inputMusic.absolutePath)} ")
+                            activity.runOnUiThread {
+                                processing = false
+                                status =
+                                    "$count klip berhasil disimpan ke galeri"
                             }
-
-                            command.append("-t ${clip.duration} ")
-                            command.append("-vf \"$filters\" ")
-                            command.append("-map 0:v:0 ")
-
-                            if (inputMusic != null) {
-                                command.append("-map 1:a:0? ")
-                            } else {
-                                command.append("-map 0:a? ")
+                        } catch (e: Exception) {
+                            activity.runOnUiThread {
+                                processing = false
+                                status = "Export gagal: ${e.message}"
                             }
-
-                            command.append("-c:v libopenh264 -b:v 2M -pix_fmt yuv420p ")
-                            command.append("-c:a aac -b:a 128k -movflags +faststart ")
-                            command.append(shellQuote(output.absolutePath))
-
-                            val session = FFmpegKit.execute(command.toString())
-
-                            if (
-                                ReturnCode.isSuccess(session.returnCode) &&
-                                output.exists() &&
-                                output.length() > 0
-                            ) {
-                                saveVideoToGallery(context, output)
-                                successCount++
-                            } else {
-                                val ffmpegOutput = session.getAllLogsAsString()
-                                    ?: session.output
-                                    ?: "Tidak ada log dari FFmpeg"
-                                val shortLog = ffmpegOutput.takeLast(1800)
-                                val failTrace = session.failStackTrace
-                                val detail = buildString {
-                                    append("Kode FFmpeg: ${session.returnCode}")
-                                    if (!failTrace.isNullOrBlank()) {
-                                        append("\nDetail: ")
-                                        append(failTrace)
-                                    }
-                                    append("\nLog FFmpeg:\n")
-                                    append(shortLog)
-                                }
-                                throw Exception("Klip ${index + 1} gagal: $detail")
-                            }
-                        }
-
-                        activity.runOnUiThread {
-                            processing = false
-                            status = "BERHASIL! $successCount klip tersimpan di Galeri."
-                        }
-
-                    } catch (e: Exception) {
-                        activity.runOnUiThread {
-                            processing = false
-                            status = "Export gagal: ${e.message}"
                         }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(15.dp))
+        Spacer(Modifier.height(16.dp))
 
         Text(
-            status,
+            text = status,
             color = Green,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(Modifier.height(30.dp))
+    }
+}
+@Composable
+fun NeonCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .background(
+                Panel,
+                RoundedCornerShape(20.dp)
+            )
+            .padding(16.dp)
+    ) {
+        Text(
+            text = title,
+            color = Blue,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        content()
+    }
+}
+
+@Composable
+fun NeonButton(
+    text: String,
+    purple: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (purple) Purple else Blue,
+            contentColor = White,
+            disabledContainerColor = Color.DarkGray,
+            disabledContentColor = Muted
+        )
+    ) {
+        Text(
+            text = text,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp
         )
-
-        Spacer(Modifier.height(20.dp))
-
-        Text(
-            "KIDS AUTO CLIPPER 6.0",
-            color = Muted,
-            fontSize = 11.sp
-        )
-
-                Text(
-            "CREATE • CLIP • EXPORT",
-            color = Blue,
-            fontSize = 10.sp
-        )
     }
-    }
-    }
-fun createOfflineStory(topicInput: String): String {
-    val topic = topicInput.trim().ifBlank { "Petualangan di Hutan Ajaib" }
-    val title = topic.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("id", "ID")) else it.toString() }
-
-    return """
-        $title
-
-        Pada suatu pagi yang cerah, hiduplah seorang anak yang baik hati. Ia sangat penasaran dengan dunia di sekitarnya. Hari itu, ia memutuskan untuk menjelajahi tempat baru dan mencari pengalaman yang menyenangkan.
-
-        Di tengah perjalanan, ia bertemu dengan seekor hewan kecil yang sedang kesulitan. Tanpa ragu, ia berhenti dan menawarkan bantuan. Mereka bekerja sama dengan sabar sampai masalah itu perlahan-lahan terselesaikan.
-
-        Teman barunya mengucapkan terima kasih. Mereka lalu melanjutkan perjalanan dan menemukan sebuah tempat yang indah. Di sana, mereka belajar bahwa keberanian bukan berarti tidak merasa takut, tetapi tetap melakukan hal yang benar dan saling menolong.
-
-        Sejak hari itu, mereka menjadi sahabat. Mereka selalu ingat bahwa kebaikan kecil dapat membawa kebahagiaan besar.
-
-        Pesan moral: jadilah pemberani, baik hati, dan suka menolong sesama.
-    """.trimIndent()
 }
-
 fun analyzeVideo(
     context: Context,
     uri: Uri
 ): List<ClipSegment> {
+
     val retriever = MediaMetadataRetriever()
 
     try {
@@ -773,20 +459,21 @@ fun analyzeVideo(
 
         val duration = durationMs / 1000.0
 
-        require(duration > 0) {
-            "Durasi video tidak terbaca"
-        }
+        if (duration <= 0) return emptyList()
 
-        if (duration <= 20.0) {
+        if (duration <= 60.0) {
             return listOf(
-                ClipSegment(0.0, duration, 0.0)
+                ClipSegment(
+                    start = 0.0,
+                    duration = duration,
+                    score = 1.0
+                )
             )
         }
 
-        val differences = mutableListOf<Pair<Double, Double>>()
+        val scores = mutableListOf<Pair<Double, Double>>()
         var previous: Bitmap? = null
-
-        var second = 0.0
+        var second = 2.0
 
         while (second < duration) {
             val frame = retriever.getFrameAtTime(
@@ -795,15 +482,13 @@ fun analyzeVideo(
             )
 
             if (frame != null) {
-                val score = if (previous == null) {
-                    0.0
-                } else {
-                    visualDifference(previous!!, frame)
+                previous?.let {
+                    scores.add(
+                        second to visualDifference(it, frame)
+                    )
+                    it.recycle()
                 }
 
-                differences.add(second to score)
-
-                previous?.recycle()
                 previous = frame
             }
 
@@ -812,114 +497,91 @@ fun analyzeVideo(
 
         previous?.recycle()
 
-        val window = 20.0
-        val step = 10.0
-
         val candidates = mutableListOf<ClipSegment>()
-
         var start = 0.0
 
-        while (start + window <= duration) {
-            val end = start + window
+        while (start + 60.0 <= duration) {
+            val end = start + 60.0
 
-            val scores = differences.filter {
-                it.first > start && it.first <= end
-            }.map { it.second }
+            val values = scores.filter {
+                it.first >= start && it.first <= end
+            }
 
-            val average = if (scores.isEmpty()) {
-                0.0
+            val average = if (values.isNotEmpty()) {
+                values.map { it.second }.average()
             } else {
-                scores.average()
+                0.0
             }
 
             candidates.add(
                 ClipSegment(
                     start = start,
-                    duration = window,
-                    score = average
+                    duration = 60.0,
+                    score = average.coerceIn(0.0, 1.0)
                 )
             )
 
-            start += step
+            start += 30.0
         }
 
-        if (candidates.isEmpty()) {
-            candidates.add(
-                ClipSegment(
-                    0.0,
-                    minOf(20.0, duration),
-                    0.0
-                )
-            )
-        }
-
-        val chosen = mutableListOf<ClipSegment>()
-
-        candidates
+        return candidates
             .sortedByDescending { it.score }
-            .forEach { candidate ->
-                val overlaps = chosen.any {
-                    abs(it.start - candidate.start) < window
-                }
+            .take(5)
+            .sortedBy { it.start }
 
-                if (!overlaps && chosen.size < 5) {
-                    chosen.add(candidate)
-                }
-            }
-
-        return chosen.sortedBy { it.start }
     } finally {
         retriever.release()
     }
 }
-
 fun visualDifference(
     first: Bitmap,
     second: Bitmap
 ): Double {
+
     val width = 8
     val height = 8
 
-    var difference = 0.0
-    var samples = 0
+    val firstScaled = Bitmap.createScaledBitmap(
+        first,
+        width,
+        height,
+        false
+    )
+
+    val secondScaled = Bitmap.createScaledBitmap(
+        second,
+        width,
+        height,
+        false
+    )
+
+    var totalDifference = 0.0
 
     for (y in 0 until height) {
         for (x in 0 until width) {
-            val x1 = x * first.width / width
-            val y1 = y * first.height / height
-            val x2 = x * second.width / width
-            val y2 = y * second.height / height
 
-            val a = first.getPixel(x1, y1)
-            val b = second.getPixel(x2, y2)
+            val color1 = firstScaled.getPixel(x, y)
+            val color2 = secondScaled.getPixel(x, y)
 
-            val red = abs(
-                android.graphics.Color.red(a) -
-                    android.graphics.Color.red(b)
-            )
+            val red1 = (color1 shr 16) and 0xFF
+            val green1 = (color1 shr 8) and 0xFF
+            val blue1 = color1 and 0xFF
 
-            val green = abs(
-                android.graphics.Color.green(a) -
-                    android.graphics.Color.green(b)
-            )
+            val red2 = (color2 shr 16) and 0xFF
+            val green2 = (color2 shr 8) and 0xFF
+            val blue2 = color2 and 0xFF
 
-            val blue = abs(
-                android.graphics.Color.blue(a) -
-                    android.graphics.Color.blue(b)
-            )
-
-            difference += (red + green + blue) / 3.0
-            samples++
+            totalDifference += abs(red1 - red2)
+            totalDifference += abs(green1 - green2)
+            totalDifference += abs(blue1 - blue2)
         }
     }
 
-    return (difference / samples) / 255.0
-}
+    firstScaled.recycle()
+    secondScaled.recycle()
 
-fun shellQuote(value: String): String {
-    return "'" + value.replace("'", "'\\''") + "'"
+    return totalDifference / (width * height * 3 * 255.0)
 }
-
 fun copyToCache(
     context: Context,
     uri: Uri,
@@ -929,7 +591,7 @@ fun copyToCache(
 
     context.contentResolver.openInputStream(uri).use { input ->
         requireNotNull(input) {
-            "File tidak bisa dibuka"
+            "Tidak bisa membaca file"
         }
 
         FileOutputStream(file).use { output ->
@@ -940,15 +602,105 @@ fun copyToCache(
     return file
 }
 
+fun shellQuote(value: String): String {
+    return "'" + value.replace("'", "'\\''") + "'"
+}
+
+fun exportClips(
+    context: Context,
+    videoUri: Uri,
+    musicUri: Uri?,
+    clips: List<ClipSegment>
+): Int {
+
+    val videoFile = copyToCache(
+        context,
+        videoUri,
+        "source_video.mp4"
+    )
+
+    val musicFile = musicUri?.let {
+        copyToCache(context, it, "background_music")
+    }
+
+    var successCount = 0
+
+    clips.forEachIndexed { index, clip ->
+
+        val outputFile = File(
+            context.cacheDir,
+            "clip_${System.currentTimeMillis()}_$index.mp4"
+        )
+
+        val command = StringBuilder()
+
+        command.append("-y ")
+        command.append("-ss ${clip.start} ")
+        command.append("-i ${shellQuote(videoFile.absolutePath)} ")
+
+        if (musicFile != null) {
+            command.append("-stream_loop -1 ")
+            command.append("-i ${shellQuote(musicFile.absolutePath)} ")
+            command.append("-map 0:v:0 -map 1:a:0 ")
+        } else {
+            command.append("-map 0:v:0 -map '0:a?' ")
+        }
+
+        command.append("-t ${clip.duration} ")
+
+        command.append(
+            "-vf \"scale=720:1280:" +
+                "force_original_aspect_ratio=increase," +
+                "crop=720:1280,setsar=1\" "
+        )
+
+        command.append(
+            "-c:v libopenh264 " +
+                "-b:v 2M " +
+                "-pix_fmt yuv420p "
+        )
+
+        command.append(
+            "-c:a aac -b:a 128k "
+        )
+
+        if (musicFile != null) {
+            command.append("-shortest ")
+        }
+
+        command.append("-movflags +faststart ")
+        command.append(shellQuote(outputFile.absolutePath))
+
+        val session = FFmpegKit.execute(command.toString())
+
+        if (ReturnCode.isSuccess(session.returnCode)) {
+            if (saveVideoToGallery(context, outputFile)) {
+                successCount++
+            }
+        }
+
+        outputFile.delete()
+    }
+
+    videoFile.delete()
+    musicFile?.delete()
+
+    return successCount
+}
+
 fun saveVideoToGallery(
     context: Context,
     file: File
-) {
+): Boolean {
+
+    val resolver = context.contentResolver
+
     val values = ContentValues().apply {
         put(
             MediaStore.Video.Media.DISPLAY_NAME,
-            "KidsClip_${System.currentTimeMillis()}.mp4"
+            "KidsAutoClipper_${System.currentTimeMillis()}.mp4"
         )
+
         put(
             MediaStore.Video.Media.MIME_TYPE,
             "video/mp4"
@@ -959,100 +711,38 @@ fun saveVideoToGallery(
                 MediaStore.Video.Media.RELATIVE_PATH,
                 "Movies/KidsAutoClipper"
             )
-            put(MediaStore.Video.Media.IS_PENDING, 1)
+
+            put(
+                MediaStore.Video.Media.IS_PENDING,
+                1
+            )
         }
     }
-
-    val resolver = context.contentResolver
 
     val uri = resolver.insert(
         MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
         values
-    ) ?: throw Exception("Tidak bisa membuat file video")
+    ) ?: return false
 
-    try {
-        resolver.openOutputStream(uri).use { output ->
-            requireNotNull(output) {
-                "Tidak bisa menyimpan video"
-            }
-
+    return try {
+        resolver.openOutputStream(uri)?.use { output ->
             file.inputStream().use { input ->
                 input.copyTo(output)
             }
-        }
+        } ?: throw Exception("Gagal membuka penyimpanan")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val completed = ContentValues().apply {
+            val updateValues = ContentValues().apply {
                 put(MediaStore.Video.Media.IS_PENDING, 0)
             }
 
-            resolver.update(uri, completed, null, null)
+            resolver.update(uri, updateValues, null, null)
         }
+
+        true
+
     } catch (e: Exception) {
         resolver.delete(uri, null, null)
         throw e
     }
 }
-
-@Composable
-fun NeonCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 7.dp)
-            .background(
-                Panel,
-                RoundedCornerShape(19.dp)
-            )
-            .padding(15.dp)
-    ) {
-        Text(
-            title,
-            color = Blue,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
-        Spacer(Modifier.height(12.dp))
-        content()
-    }
-}
-
-@Composable
-fun NeonButton(
-    text: String,
-    enabled: Boolean = true,
-    purple: Boolean = false,
-    onClick: () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (purple) Purple else Blue,
-            contentColor = Color.White
-        )
-    ) {
-        Text(
-            text,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 13.sp
-        )
-    }
-}
-
-                                    
-
-
-
-
-
-
-
