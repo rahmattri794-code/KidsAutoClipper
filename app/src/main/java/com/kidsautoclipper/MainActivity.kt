@@ -363,6 +363,7 @@ if (savedStories.isEmpty()) {
                     status = "Membuka studio animasi 3D gratis"
                 }
             }
+            }
         NeonCard("VIDEO WORKSPACE") {
             if (videoUri == null) {
                 Box(
