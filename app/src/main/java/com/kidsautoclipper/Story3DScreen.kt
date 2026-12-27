@@ -5,6 +5,7 @@ import org.json.JSONArray
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -275,7 +276,7 @@ function loadCharacterModel() {
     const loader = new THREE.GLTFLoader();
 
     loader.load(
-        'Bimo_Pipi_Characters.glb',
+        'https://appassets.androidplatform.net/assets/Bimo_Pipi_Characters.glb',
         function(gltf) {
             const root = gltf.scene;
 
@@ -373,7 +374,15 @@ window.addEventListener('load', loadThree);
         AndroidView(
             modifier = Modifier.fillMaxWidth().weight(1f),
             factory = { context ->
-                WebView(context).apply {
+
+    val assetLoader = WebViewAssetLoader.Builder()
+        .addPathHandler(
+            "/assets/",
+            WebViewAssetLoader.AssetsPathHandler(context)
+        )
+        .build()
+
+    WebView(context).apply {
                     settings.javaScriptEnabled = true
                     settings.allowFileAccess = true
                     settings.domStorageEnabled = true
@@ -393,6 +402,13 @@ window.addEventListener('load', loadThree);
 }
 
 webViewClient = object : WebViewClient() {
+
+    override fun shouldInterceptRequest(
+        view: WebView,
+        request: android.webkit.WebResourceRequest
+    ): android.webkit.WebResourceResponse? {
+        return assetLoader.shouldInterceptRequest(request.url)
+    }
     override fun onReceivedError(
         view: WebView,
         request: android.webkit.WebResourceRequest,
@@ -404,7 +420,13 @@ webViewClient = object : WebViewClient() {
         )
     }
 }
-                    loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
+                   loadDataWithBaseURL(
+    "https://appassets.androidplatform.net/",
+    html,
+    "text/html",
+    "UTF-8",
+    null
+) 
                     webView = this
                 }
             }
