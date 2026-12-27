@@ -303,9 +303,9 @@ function loadCharacterModel() {
         },
         undefined,
         function(error) {
-            console.error('GLB gagal dimuat:', error);
-            setStatus('GLB gagal dimuat. Karakter cadangan digunakan.');
-        }
+    console.error('GLB gagal dimuat:', error);
+    setStatus('GLB ERROR: ' + (error.message || error));
+}
     );
 }
 
