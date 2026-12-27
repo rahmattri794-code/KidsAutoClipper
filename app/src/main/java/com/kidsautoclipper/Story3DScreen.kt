@@ -68,7 +68,7 @@ fun Story3DScreen(
         </div>
         <script>
         const sentences = $sentencesJson;
-        let scene,camera,renderer,clock,bunny,bird,wings=[],environment;
+        let scene,camera,renderer,clock,bunny,bird,wings=[],environment,characterModel=null;
         let index=0,playing=true,lastChange=0,action='walk';
         const duration=6;
         function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.82});}
@@ -230,49 +230,131 @@ function resize(){
 }
 
         function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();if(playing){if(t-lastChange>duration)nextScene();let v=Math.sin(t*4);bunny.position.y=action==='jump'?Math.abs(v)*.8:action==='rest'?-.08:Math.abs(v)*.12;if(action==='run'){bunny.position.x=-1+Math.sin(t*3)*.65;}else if(action==='help'){bunny.rotation.z=Math.sin(t*2)*.12;}else if(action==='happy'){bunny.rotation.y=Math.sin(t*3)*.4;}else{bunny.rotation.y=Math.sin(t*.8)*.12;}bird.position.y=.25+Math.sin(t*3)*.15;bird.position.x=action==='fly'?Math.sin(t*1.7)*1.3:1+Math.sin(t*.7)*.2;if(wings.length===2){wings[0].rotation.z=Math.sin(t*12)*.5;wings[1].rotation.z=-Math.sin(t*12)*.5;}}
+          if(characterModel){
+    characterModel.position.y =
+        action==='jump' ? Math.abs(Math.sin(t*4))*.22 : Math.sin(t*2)*.035;
+
+    characterModel.rotation.y = Math.sin(t*.7)*.045;
+}
           renderer.render(scene,camera);}
         function setStatus(text) {
     document.getElementById('message').innerText = text;
 }
 
 window.onerror = function(message, source, line) {
-    setStatus('Error animasi: ' + message + ' baris ' + line);
+    setStatus('Error animasi: ' + message + ' (baris ' + line + ')');
+    return true;
 };
 
-function loadThree() {
-    setStatus('Sedang memuat animasi 3D...');
-
-    let urls = [
-        'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js',
-        'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'
-    ];
-
+function loadScriptFallback(urls, done) {
     let i = 0;
 
-    function next() {
-        if (window.THREE) {
-            try {
-                init();
-                setStatus('Mesin animasi 3D berhasil dimuat!');
-            } catch (e) {
-                setStatus('WebGL error: ' + e.message);
-            }
-            return;
-        }
-
+    function tryNext() {
         if (i >= urls.length) {
-            setStatus('Three.js gagal dimuat. Periksa koneksi internet.');
+            done(false);
             return;
         }
 
         let script = document.createElement('script');
         script.src = urls[i++];
-        script.onload = next;
-        script.onerror = next;
+        script.onload = () => done(true);
+        script.onerror = () => {
+            script.remove();
+            tryNext();
+        };
+
         document.head.appendChild(script);
     }
 
-    next();
+    tryNext();
+}
+
+function loadCharacterModel() {
+    setStatus('Memuat karakter Bimo dan Pipi...');
+
+    const loader = new THREE.GLTFLoader();
+
+    loader.load(
+        'Bimo_Pipi_Characters.glb',
+        function(gltf) {
+            const root = gltf.scene;
+
+            const bounds = new THREE.Box3().setFromObject(root);
+            const size = bounds.getSize(new THREE.Vector3());
+            const largest = Math.max(size.x, size.y, size.z) || 1;
+
+            root.scale.setScalar(3.2 / largest);
+
+            const fitted = new THREE.Box3().setFromObject(root);
+            const center = fitted.getCenter(new THREE.Vector3());
+
+            root.position.x -= center.x;
+            root.position.z -= center.z;
+            root.position.y -= fitted.min.y;
+
+            characterModel = new THREE.Group();
+            characterModel.add(root);
+            scene.add(characterModel);
+
+            bunny.visible = false;
+            bird.visible = false;
+
+            setStatus('Bimo dan Pipi berhasil dimuat!');
+        },
+        undefined,
+        function(error) {
+            console.error('GLB gagal dimuat:', error);
+            setStatus('GLB gagal dimuat. Karakter cadangan digunakan.');
+        }
+    );
+}
+
+function loadThree() {
+    setStatus('Memuat mesin animasi 3D...');
+
+    const coreUrls = [
+        'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+        'https://unpkg.com/three@0.128.0/build/three.min.js'
+    ];
+
+    const loaderUrls = [
+        'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+        'https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js'
+    ];
+
+    loadScriptFallback(coreUrls, function(coreLoaded) {
+        if (!coreLoaded || !window.THREE) {
+            setStatus('Mesin 3D gagal dimuat. Periksa internet.');
+            return;
+        }
+
+        loadScriptFallback(loaderUrls, function(loaderLoaded) {
+            if (!loaderLoaded || !THREE.GLTFLoader) {
+                setStatus('Loader GLB gagal dimuat.');
+                try {
+                    init();
+                } catch(e) {
+                    setStatus('WebGL error: ' + e.message);
+                }
+                return;
+            }
+
+            try {
+                init();
+                loadCharacterModel();
+                setStatus('Menyiapkan karakter 3D...');
+            } catch(e) {
+                setStatus('WebGL error: ' + e.message);
+            }
+        });
+    });
+}
+
+function togglePlay() {
+playing = !playing;
+
+    document.getElementById('playButton').innerText =
+        playing ? 'JEDA' : 'PUTAR';
 }
 
 window.addEventListener('load', loadThree);
@@ -293,6 +375,7 @@ window.addEventListener('load', loadThree);
             factory = { context ->
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
+                    settings.allowFileAccess = true
                     settings.domStorageEnabled = true
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
@@ -321,7 +404,7 @@ webViewClient = object : WebViewClient() {
         )
     }
 }
-                    loadDataWithBaseURL("https://appassets.androidplatform.net/", html, "text/html", "UTF-8", null)
+                    loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
                     webView = this
                 }
             }
